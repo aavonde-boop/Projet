@@ -597,6 +597,8 @@
         .rgp h2{ font:650 20px var(--ft); margin:0 0 4px; color:var(--ink); } .rgp h3{ font:650 14px var(--fb); margin:18px 0 4px; color:var(--ink); } .rgp ul{ margin:4px 0; padding-left:20px; } .rgp p{ margin:4px 0; }
         .rg-x{ position:absolute; top:14px; right:14px; width:34px; height:34px; border-radius:8px; border:1px solid var(--border); background:#fff; cursor:pointer; display:flex; align-items:center; justify-content:center; }
         .rg-foot{ text-align:center; padding:18px 12px 26px; }
+        .af-cel{ display:inline-flex; align-items:center; gap:4px; } .af-mdp{ font-family:ui-monospace,Menlo,Consolas,monospace; letter-spacing:.5px; min-width:78px; display:inline-block; }
+        .af-ic{ border:none; background:none; color:#94a3b8; cursor:pointer; padding:4px; border-radius:6px; display:inline-flex; } .af-ic:hover{ background:#eef2f7; color:var(--accent); }
         .side-inst{ color:#93c5fd !important; } .side-inst:hover{ color:#fff !important; }
         .fi-edit{ background:#fff; border:1px solid var(--border); border-radius:8px; padding:16px; margin-bottom:14px; }
         .fi-edit-h{ display:flex; justify-content:space-between; align-items:baseline; gap:8px; flex-wrap:wrap; margin-bottom:10px; } .fi-edit-h b{ font-size:13px; color:var(--ink); } .fi-edit-h span{ font-size:11.5px; color:#8b93a1; }
@@ -1218,6 +1220,12 @@ const ICON_PATHS = {
     home: '<path d="M3 11l9-8 9 8"/><path d="M5 10v10a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V10"/>',
     logout: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><line x1="21" y1="12" x2="9" y2="12"/>',
     lock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+    eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+    eyeOff: '<path d="M17.9 17.9A10.4 10.4 0 0 1 12 19c-6.5 0-10-7-10-7a18 18 0 0 1 4.1-5.1"/><path d="M9.9 5.2A9.6 9.6 0 0 1 12 5c6.5 0 10 7 10 7a18.5 18.5 0 0 1-2.2 3.2"/><path d="M14.1 14.1a3 3 0 1 1-4.2-4.2"/><line x1="2" y1="2" x2="22" y2="22"/>',
+    copy: '<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
+    upload: '<path d="M12 15V3"/><polyline points="7 8 12 3 17 8"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>',
+    globe: '<circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>',
+    book: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>',
     shield: '<path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6l7-3z"/>',
     car: '<path d="M3 13l1.5-4.5A2 2 0 0 1 6.4 7h11.2a2 2 0 0 1 1.9 1.5L21 13"/><rect x="3" y="13" width="18" height="5" rx="1"/><circle cx="7" cy="18" r="1.5"/><circle cx="17" cy="18" r="1.5"/>',
     check: '<circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.5 2.5L16 9.5"/>',
@@ -2316,6 +2324,7 @@ function renderAdminView(m){
     let main='';
     if(state.detail&&!state.saisieDirecte)   main=renderDetail(state.detail,m); // fiche dans l'application, pleine largeur
     else if(state.saisieDirecte)             main=renderSaisieDirecte(m);
+    else if(state.adminTab==='fournisseurs')  main=renderAnnuaire(m);
     else if(state.adminTab==='settings')        main=renderSettings();
     else if(state.adminTab==='activite')     main=renderActivite(m);
     else if(state.adminTab==='journal')      main=renderJournal(m);
@@ -2328,7 +2337,7 @@ function renderAdminView(m){
 
     else main=meOk()?renderMe(m):renderSuivi(m);
 
-    const TITRES={notifs:'Notifications',stock:'Stock',dashboard:'Tableau de bord',suivi:'Suivi des demandes',calendrier:'Agenda',activite:'Base des demandes',journal:'Journal',corbeille:'Corbeille',stats:'Statistiques',analyse:'Statistiques',me:'Mon écran','me-bat':'Signalements du bâtiment','me-stat':'Actions et stats','me-memo':'Mémo perso',settings:'Réglages'};
+    const TITRES={notifs:'Notifications',fournisseurs:'Annuaire fournisseurs',stock:'Stock',dashboard:'Tableau de bord',suivi:'Suivi des demandes',calendrier:'Agenda',activite:'Base des demandes',journal:'Journal',corbeille:'Corbeille',stats:'Statistiques',analyse:'Statistiques',me:'Mon écran','me-bat':'Signalements du bâtiment','me-stat':'Actions et stats','me-memo':'Mémo perso',settings:'Réglages'};
     if(m) return `
     <div class="mobile-header">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
@@ -2361,7 +2370,7 @@ function renderAdminView(m){
         <div class="side-brand">${logoHtml(16)}<div class="side-lbl"><b>${esc(marqueNom())}</b><span>Administration</span></div></div>
         <div class="side-scroll">
             <div class="side-grp" style="padding-top:12px;">
-                ${item('suivi','clipboard','Suivi')}${item('calendrier','calendar','Agenda')}${item('activite','grid','Base des demandes')}${item('stats','chart','Statistiques')}${meOk()?`<div class="perso">${item('me-memo','edit','Mémo perso')}</div>`:''}</div>
+                ${item('suivi','clipboard','Suivi')}${item('calendrier','calendar','Agenda')}${item('activite','grid','Base des demandes')}${item('stats','chart','Statistiques')}${afOk()?item('fournisseurs','book','Annuaire fournisseurs'):''}${meOk()?`<div class="perso">${item('me-memo','edit','Mémo perso')}</div>`:''}</div>
             ${meOk()?`<div class="side-grp perso"><h6 class="side-lbl">Bâtiment ${icon('lock',10)}</h6>${item('me-bat','tool','Signalements')}${item('me-stat','check','Actions et stats')}</div>`:''}
         </div>
         <div style="padding:6px 10px;border-top:1px solid rgba(255,255,255,.06);">${!isStandalone()&&_installPrompt?`<button data-installer-app class="side-it side-inst" title="Installer l’application sur cet ordinateur">${icon('download',17)}<span class="side-lbl">Installer l’application</span></button>`:''}<button data-admin-tab="settings" class="side-it ${['settings','journal','corbeille'].includes(state.adminTab)&&!state.saisieDirecte?'on':''}" title="Réglages">${icon('sliders',17)}<span class="side-lbl">Réglages</span></button></div>
@@ -3025,11 +3034,11 @@ function mobileNavHtml(){
             <span class="nav-icon">${icon(ic,18)}</span><span>${label}</span><span class="nav-dot"></span>
             ${tab==='suivi'&&n?`<span style="position:absolute;top:2px;left:calc(50% + 6px);background:#ef4444;color:#fff;border-radius:10px;min-width:16px;height:16px;font-size:10px;font-weight:700;display:flex;align-items:center;justify-content:center;padding:0 4px;">${n}</span>`:''}
         </button>`).join('')}
-        <button class="mobile-nav-btn ${(['settings','journal','corbeille'].includes(state.adminTab)||String(state.adminTab).startsWith('me'))&&!state.detail?'active':''}" data-nav='{"moreOpen":true}'><span class="nav-icon">${icon('menu',18)}</span><span>Plus</span><span class="nav-dot"></span></button>
+        <button class="mobile-nav-btn ${(['settings','journal','corbeille','fournisseurs'].includes(state.adminTab)||String(state.adminTab).startsWith('me'))&&!state.detail?'active':''}" data-nav='{"moreOpen":true}'><span class="nav-icon">${icon('menu',18)}</span><span>Plus</span><span class="nav-dot"></span></button>
     </div></nav>
     ${state.moreOpen?`<div data-nav='{"moreOpen":false}' style="position:fixed;inset:0;background:rgba(15,23,42,.35);z-index:9500;display:flex;align-items:flex-end;">
         <div style="background:#fff;width:100%;border-radius:20px 20px 0 0;padding:14px 14px calc(14px + env(safe-area-inset-bottom,0px));">
-            ${[...(meOk()?[["me-memo","edit","Mémo perso"],["me-bat","tool","Signalements du bâtiment"],["me-stat","check","Actions et stats"]]:[]),["settings","sliders","Réglages"],["journal","edit","Journal"],["corbeille","trash","Corbeille"]].map(([t,ic,l])=>`<button data-admin-tab="${t}" style="display:flex;align-items:center;gap:12px;width:100%;background:none;border:none;padding:14px 8px;font-size:15px;font-weight:600;color:var(--ink);cursor:pointer;border-bottom:1px solid #f0f1f4;">${icon(ic,18)} ${l}</button>`).join('')}
+            ${[...(afOk()?[["fournisseurs","book","Annuaire fournisseurs"]]:[]),...(meOk()?[["me-memo","edit","Mémo perso"],["me-bat","tool","Signalements du bâtiment"],["me-stat","check","Actions et stats"]]:[]),["settings","sliders","Réglages"],["journal","edit","Journal"],["corbeille","trash","Corbeille"]].map(([t,ic,l])=>`<button data-admin-tab="${t}" style="display:flex;align-items:center;gap:12px;width:100%;background:none;border:none;padding:14px 8px;font-size:15px;font-weight:600;color:var(--ink);cursor:pointer;border-bottom:1px solid #f0f1f4;">${icon(ic,18)} ${l}</button>`).join('')}
             <button data-back-home style="display:flex;align-items:center;gap:12px;width:100%;background:none;border:none;padding:14px 8px;font-size:15px;font-weight:600;color:var(--ink);cursor:pointer;border-bottom:1px solid #f0f1f4;">${icon('home',18)} Page de demande</button>
             <button data-admin-logout style="display:flex;align-items:center;gap:12px;width:100%;background:none;border:none;padding:14px 8px;font-size:15px;font-weight:600;color:#b91c1c;cursor:pointer;">${icon('logout',18)} Se déconnecter</button>
             ${!isStandalone()&&_installPrompt?`<button data-installer-app style="display:flex;align-items:center;gap:12px;width:100%;background:none;border:none;padding:14px 8px;font-size:15px;font-weight:600;color:var(--accent);cursor:pointer;">${icon('download',18)} Installer l’application</button>`:''}
@@ -3359,14 +3368,14 @@ const LOGO_CHAINES=[
 ];
 function estHotel(n){ const k=pCle(n); return (settings.prestatairesHotel||[]).some(h=>pCle(typeof h==='string'?h:(h&&h.nom))===k); }
 function logoDomaine(n,type){ if(type!=='hotel'&&!estHotel(n)) return ''; const x=String(n||''); const m=LOGO_CHAINES.find(([re])=>re.test(x)); return m?m[1]:''; }
-function prestaLogo(nom,sz=28,type){
+function prestaLogo(nom,sz=28,type,site){
     const n=String(nom||'').trim();
     const box=`width:${sz}px;height:${sz}px;border-radius:${Math.round(sz*.28)}px;flex-shrink:0;`;
     if(!n){ const ic={repas:'utensils',taxi:'car',coursier:'send',hotel:'bed',commande:'box'}[type]||'clipboard'; return `<span class="plogo" style="${box}background:#f1f5f9;color:#64748b;">${icon(ic,Math.round(sz*.55))}</span>`; }
     let h=0; for(const ch of n.toLowerCase()) h=(h*31+ch.charCodeAt(0))>>>0; const coul=LOGO_COUL[h%LOGO_COUL.length];
     const mots=n.replace(/[^\p{L}\p{N} ]/gu,' ').split(/\s+/).filter(Boolean), ini=(mots.length>1?mots[0][0]+mots[1][0]:n.slice(0,2)).toUpperCase();
     const mono=`<span class="plogo" style="${box}background:${coul};color:#fff;font-size:${Math.round(sz*.4)}px;">${esc(ini)}</span>`;
-    const P={...pInfo(n)}; if(!P.url&&!P.logo){ const d=logoDomaine(n,type); if(d) P.url=d; } let src=P.logo||'';
+    const P={...pInfo(n)}; if(site&&!P.url&&!P.logo) P.url=site; if(!P.url&&!P.logo){ const d=logoDomaine(n,type); if(d) P.url=d; } let src=P.logo||'';
     let srcs=src?[src]:[];
     if((!src||!/^data:/.test(src))&&P.url){ try{ const u=new URL(/^https?:/i.test(P.url)?P.url:'https://'+P.url), h=u.hostname, nu=h.replace(/^www\./,'');
         srcs=[...srcs,`https://${h}/apple-touch-icon.png`,`https://www.google.com/s2/favicons?domain=${encodeURIComponent(h)}&sz=128`,`https://icons.duckduckgo.com/ip3/${encodeURIComponent(nu)}.ico`]; }catch(e){} }
@@ -3486,6 +3495,115 @@ async function loadStock(){ try{ state.stock=await paramGet('stock'); }catch(e){
 let _stockT=null;
 function stockSave(){ clearTimeout(_stockT); const snap=JSON.parse(JSON.stringify(state.stock)); _stockT=setTimeout(()=>paramSet('stock',snap).catch(()=>showToast(`${icon('alert',13)} Stock non enregistré (réseau)`)),400); }
 function stockAlerte(){ return ((state.stock&&state.stock.items)||[]).filter(x=>x.st==='bas'||x.st==='vide'); }
+/* ══ ANNUAIRE DES FOURNISSEURS (Arnaud et Julia uniquement) ══
+   Table Supabase « annuaire_fournisseurs » protégée par RLS (gs_annuaire_ok). Rien n'est gardé sur l'appareil. */
+const AF_COLS=[['type_achat','Type d’achat'],['nom','Nom'],['tel','Téléphone'],['email','Email'],['site','Site web'],['identifiant','Identifiant'],['mdp','Mot de passe'],['contrat','N° de contrat'],['machine','N° de machine'],['delai','Délai de livraison']];
+function afOk(){ return isAdmin()&&!!AUTH&&/avonde|poitier/i.test(userEmail()); }
+async function afCharger(){
+    state.afLoaded=true; state.afErr=null;
+    try{ await sbPret(); const r=await fetch(`${SB_URL}/rest/v1/annuaire_fournisseurs?select=*&order=type_achat.asc.nullslast,nom.asc`,{headers:sbH()});
+        if(r.status===404||r.status===400){ state.afManque=true; state.af=[]; return; }
+        if(!r.ok) throw new Error('HTTP '+r.status); state.afManque=false; state.af=await r.json(); }
+    catch(e){ state.afErr=e.message||'connexion impossible'; state.af=[]; }
+}
+async function afEcrire(meth,id,body){
+    await sbPret(); const r=await fetch(`${SB_URL}/rest/v1/annuaire_fournisseurs${id!=null?`?id=eq.${encodeURIComponent(id)}`:''}`,{method:meth,headers:sbH({'Content-Type':'application/json',Prefer:'return=representation'}),body:body?JSON.stringify(body):undefined});
+    if(!r.ok){ let m=''; try{ m=(await r.json()).message||''; }catch(e){} throw new Error(m||('HTTP '+r.status)); }
+    try{ return await r.json(); }catch(e){ return null; }
+}
+const afNet=v=>{ const s=v==null?'':String(v).trim(); return s; };
+function afLien(s){ s=afNet(s); if(!s) return ''; return /^https?:/i.test(s)?s:'https://'+s; }
+function renderAnnuaire(m){
+    if(!afOk()) return `<div class="empty-note" style="padding:60px;">${icon('lock',16)} Accès réservé.</div>`;
+    if(!state.afLoaded){ afCharger().then(render); return `<div class="empty-note" style="padding:60px;">Chargement…</div>`; }
+    const head=`<div class="page-head"><div><h1>Annuaire fournisseurs</h1><p>${icon('lock',13)} Visible uniquement par Julia et toi · mots de passe masqués</p></div>
+        <div class="page-actions"><label class="btn-sm" style="cursor:pointer;">${icon('upload',14)} Importer un Excel<input type="file" id="afImport" accept=".xlsx,.xls,.csv" style="display:none;"></label><button class="btn-primary" data-af-edit="new" style="display:inline-flex;align-items:center;gap:6px;padding:9px 14px;border-radius:10px;">${icon('plus',15)} Ajouter</button></div></div>`;
+    if(state.afManque) return `<div>${head}<div class="settings-section" style="max-width:720px;">${icon('alert',15)} <b>Une dernière installation est nécessaire dans Supabase.</b><p style="font-size:13px;color:#64748b;margin:8px 0 0;">Ouvrez Supabase › SQL Editor, collez le script <a href="https://raw.githubusercontent.com/aavonde-boop/Projet/main/supabase/annuaire-fournisseurs.sql" target="_blank" style="color:var(--accent);">annuaire-fournisseurs.sql</a> puis « Run ». Revenez ici : la page sera prête pour l’import du fichier Excel.</p></div></div>`;
+    if(state.afErr) return `<div>${head}<div class="settings-section" style="color:#b91c1c;">${icon('alert',15)} Lecture impossible : ${esc(state.afErr)} <button class="btn-sm" data-af-recharger style="margin-left:8px;">Réessayer</button></div></div>`;
+    const L=state.af||[], q=String(state.afQ||'').toLowerCase().trim(), ty=state.afType||'';
+    const types=[...new Set(L.map(f=>afNet(f.type_achat)).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'fr'));
+    const V=L.filter(f=>(!ty||afNet(f.type_achat)===ty)&&(!q||[f.type_achat,f.nom,f.tel,f.email,f.site,f.identifiant,f.contrat,f.machine,f.delai,f.notes].some(x=>String(x||'').toLowerCase().includes(q))));
+    const vis=state.afVis||{};
+    const th=l=>`<th style="text-align:left;padding:9px 12px;font-weight:600;font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:#64748b;border-bottom:2px solid #e2e8f0;white-space:nowrap;position:sticky;top:0;background:#f8fafc;">${l}</th>`;
+    const td=(h,st='')=>`<td style="padding:9px 12px;vertical-align:middle;${st}">${h}</td>`;
+    const vide='<span style="color:#c0c6d0;">—</span>';
+    const copie=(id,k)=>`<button class="af-ic" data-af-copie="${id}" data-k="${k}" title="Copier">${icon('copy',13)}</button>`;
+    const rows=V.map(f=>{ const s=afLien(f.site);
+        return `<tr data-af-edit="${f.id}" style="border-bottom:1px solid #f1f5f9;cursor:pointer;" onmouseover="this.style.background='#f8fafc'" onmouseout="this.style.background=''">
+        ${td(f.type_achat?`<span style="display:inline-block;background:#f1f5f9;color:#334155;border-radius:6px;padding:2px 8px;font-size:12px;font-weight:600;white-space:nowrap;">${esc(f.type_achat)}</span>`:vide)}
+        ${td(`<span style="display:inline-flex;align-items:center;gap:8px;">${prestaLogo(f.nom,22,'',s)}<b style="color:#1a1f36;">${esc(f.nom||'')}</b></span>`,'white-space:nowrap;')}
+        ${td(f.identifiant?`<span class="af-cel"><span>${esc(f.identifiant)}</span>${copie(f.id,'identifiant')}</span>`:vide)}
+        ${td(f.mdp?`<span class="af-cel"><span class="af-mdp">${vis[f.id]?esc(f.mdp):'••••••••'}</span><button class="af-ic" data-af-oeil="${f.id}" title="${vis[f.id]?'Masquer':'Afficher'}">${icon(vis[f.id]?'eyeOff':'eye',14)}</button>${copie(f.id,'mdp')}</span>`:vide,'white-space:nowrap;')}
+        ${td(s?`<a href="${esc(s)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" style="color:var(--accent);display:inline-flex;align-items:center;gap:4px;">${icon('globe',13)} ${esc(String(f.site).replace(/^https?:\/\//i,'').replace(/\/$/,'').slice(0,32))}</a>`:vide,'white-space:nowrap;')}
+        ${td(f.tel||f.email?`<div style="display:flex;flex-direction:column;gap:2px;">${f.tel?`<a href="tel:${esc(String(f.tel).replace(/\s/g,''))}" onclick="event.stopPropagation()" style="color:var(--accent);white-space:nowrap;">${icon('phone',12)} ${esc(f.tel)}</a>`:''}${f.email?`<a href="mailto:${esc(f.email)}" onclick="event.stopPropagation()" style="color:var(--accent);">${icon('mail',12)} ${esc(f.email)}</a>`:''}</div>`:vide)}
+        ${td(f.contrat?esc(f.contrat):vide)}${td(f.machine?esc(f.machine):vide)}${td(f.delai?esc(f.delai):vide)}</tr>`; }).join('');
+    const filtres=`<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px;">
+        <input id="afQ" type="text" placeholder="🔍 Rechercher un fournisseur, un contrat…" value="${esc(state.afQ||'')}" class="form-input" style="max-width:320px;">
+        <select id="afType" class="form-input" style="max-width:220px;"><option value="">Tous les types d’achat</option>${types.map(x=>`<option ${x===ty?'selected':''}>${esc(x)}</option>`).join('')}</select>
+        <span style="font-size:12px;color:#7f8c9b;">${V.length} fournisseur${V.length>1?'s':''} · un clic sur une ligne pour modifier</span></div>`;
+    const table=L.length?`<div style="background:#fff;border-radius:8px;border:1px solid #e4e7ec;overflow:hidden;box-shadow:0 1px 2px rgba(0,0,0,0.04);"><div style="overflow:auto;max-height:max(340px, calc(100vh - 250px));">
+        <table class="grid-table" style="width:100%;border-collapse:collapse;font-size:13px;min-width:1100px;"><thead><tr>${['Type d’achat','Nom','Identifiant','Mot de passe','Site web','Contact','N° de contrat','N° de machine','Délai'].map(th).join('')}</tr></thead><tbody>${rows||`<tr><td colspan="9" style="padding:30px;text-align:center;color:#8b93a1;">Aucun résultat</td></tr>`}</tbody></table></div></div>`
+        :`<div class="settings-section" style="text-align:center;padding:34px;color:#64748b;">${icon('upload',18)}<p style="margin:8px 0 0;">L’annuaire est vide. Cliquez sur <b>« Importer un Excel »</b> et choisissez le fichier « Liste et annuaire des fournisseurs ».</p></div>`;
+    return `<div>${head}${filtres}${table}${state.afEdit!=null?afEditHtml():''}</div>`;
+}
+function afEditHtml(){
+    const neu=state.afEdit==='new', f=neu?{}:((state.af||[]).find(x=>String(x.id)===String(state.afEdit))||{});
+    const ch=(k,l,type='text')=>`<div class="form-group"><label class="form-label">${l}</label>${k==='mdp'?`<div style="position:relative;"><input id="af_${k}" type="${state.afEditVoir?'text':'password'}" autocomplete="new-password" value="${esc(f[k]||'')}" class="form-input" style="padding-right:42px;"><button type="button" class="af-ic" data-af-edit-voir style="position:absolute;right:6px;top:50%;transform:translateY(-50%);" title="Afficher / masquer">${icon(state.afEditVoir?'eyeOff':'eye',15)}</button></div>`:`<input id="af_${k}" type="${type}" value="${esc(f[k]||'')}" class="form-input" autocomplete="off">`}</div>`;
+    return `<div class="rg-bg" data-af-fond><div class="rgp" role="dialog" style="max-width:720px;"><button class="rg-x" data-af-fermer title="Fermer">${icon('x',16)}</button>
+        <h2 style="margin-bottom:14px;">${neu?'Nouveau fournisseur':esc(f.nom||'Fournisseur')}</h2>
+        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:0 14px;">
+        ${ch('type_achat','Type d’achat')}${ch('nom','Nom *')}${ch('tel','Téléphone','tel')}${ch('email','Email','email')}${ch('site','Site web')}${ch('identifiant','Identifiant')}${ch('mdp','Mot de passe')}${ch('contrat','N° de contrat')}${ch('machine','N° de machine')}${ch('delai','Délai de livraison')}
+        <div class="form-group" style="grid-column:1/-1;"><label class="form-label">Notes</label><textarea id="af_notes" class="form-input" rows="2">${esc(f.notes||'')}</textarea></div></div>
+        ${f.maj&&!neu?`<p style="font-size:11.5px;color:#8b93a1;margin:0 0 10px;">Modifié le ${new Date(f.maj).toLocaleString('fr-FR',{dateStyle:'short',timeStyle:'short'})}${f.maj_par?' par '+esc(f.maj_par):''}</p>`:''}
+        <div style="display:flex;gap:8px;flex-wrap:wrap;"><button class="btn-primary" data-af-sauver style="padding:10px 18px;">${icon('save',14)} Enregistrer</button><button class="btn-sm" data-af-fermer>Annuler</button><span style="flex:1"></span>${neu?'':`<button class="btn-sm" data-af-suppr style="color:#b91c1c;">${icon('trash',13)} Supprimer</button>`}</div>
+    </div></div>`;
+}
+function afMasquerPlusTard(id){ clearTimeout((window._afT||{})[id]); window._afT=window._afT||{}; window._afT[id]=setTimeout(()=>{ if(state.afVis&&state.afVis[id]){ delete state.afVis[id]; if(state.adminTab==='fournisseurs') render(); } },30000); }
+document.addEventListener('input',e=>{ if(e.target&&e.target.id==='afQ'){ state.afQ=e.target.value; clearTimeout(window._afQT); window._afQT=setTimeout(()=>{ const p=e.target.selectionStart; render(); const i=document.getElementById('afQ'); if(i){ i.focus(); try{ i.setSelectionRange(p,p); }catch(x){} } },200); } });
+document.addEventListener('change',async e=>{
+    if(e.target&&e.target.id==='afType'){ state.afType=e.target.value; render(); return; }
+    if(!(e.target&&e.target.id==='afImport')||!afOk()) return;
+    const file=e.target.files&&e.target.files[0]; e.target.value=''; if(!file) return;
+    if(typeof XLSX==='undefined'){ showToast(`${icon('alert',13)} Lecture Excel indisponible`); return; }
+    try{
+        const wb=XLSX.read(await file.arrayBuffer(),{type:'array'}); const ws=wb.Sheets[wb.SheetNames[0]];
+        const rows=XLSX.utils.sheet_to_json(ws,{header:1,defval:'',raw:false});
+        const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]/g,'');
+        const hi=rows.findIndex(r=>r.some(c=>norm(c)==='nom')); if(hi<0){ showToast(`${icon('alert',13)} Colonne « Nom » introuvable dans le fichier`); return; }
+        const H=rows[hi].map(norm), col=(...noms)=>H.findIndex(h=>noms.some(n=>h===n||h.startsWith(n)));
+        const map={type_achat:col('typedachat','typeachat','type'),nom:col('nom'),tel:col('contacttelephone','telephone','tel'),email:col('contactemail','email','mail'),site:col('siteweb','site'),identifiant:col('identifiant','login'),mdp:col('mdp','motdepasse','password'),contrat:col('numerodecontrat','contrat'),machine:col('numerodemachine','machine'),delai:col('delaidelivraison','delai')};
+        const lignes=rows.slice(hi+1).map(r=>{ const o={}; Object.entries(map).forEach(([k,i])=>{ o[k]=i>=0?afNet(r[i])||null:null; }); return o; }).filter(o=>o.nom);
+        if(!lignes.length){ showToast(`${icon('alert',13)} Aucune ligne à importer`); return; }
+        const cle=o=>norm(o.type_achat)+'|'+norm(o.nom), exist=new Map((state.af||[]).map(f=>[cle(f),f]));
+        const nouv=lignes.filter(o=>!exist.has(cle(o))), maj=lignes.filter(o=>exist.has(cle(o)));
+        if(!confirm(`Importer « ${file.name} » ?\n\n• ${nouv.length} fournisseur${nouv.length>1?'s':''} ajouté${nouv.length>1?'s':''}\n• ${maj.length} mis à jour (mêmes type d’achat et nom)`)) return;
+        const par=adminName(), now=new Date().toISOString();
+        if(nouv.length) await afEcrire('POST',null,nouv.map(o=>({...o,maj:now,maj_par:par})));
+        for(const o of maj) await afEcrire('PATCH',exist.get(cle(o)).id,{...o,maj:now,maj_par:par});
+        logAction('Annuaire fournisseurs',[{id:null,desc:'Import Excel'}],`${nouv.length} ajoutés · ${maj.length} mis à jour`);
+        await afCharger(); render(); showToast(`✓ Import terminé : ${nouv.length} ajoutés, ${maj.length} mis à jour`);
+    }catch(err){ showToast(`${icon('alert',13)} Import impossible : ${esc(err.message||err)}`); }
+});
+document.addEventListener('click',async e=>{
+    const t=e.target.closest?e.target:null; if(!t) return;
+    const oe=t.closest('[data-af-oeil]'); if(oe){ e.stopPropagation(); const id=oe.getAttribute('data-af-oeil'); state.afVis=state.afVis||{}; if(state.afVis[id]) delete state.afVis[id]; else { state.afVis[id]=true; afMasquerPlusTard(id); } render(); return; }
+    const cp=t.closest('[data-af-copie]'); if(cp){ e.stopPropagation(); const f=(state.af||[]).find(x=>String(x.id)===cp.getAttribute('data-af-copie')); const v=f&&f[cp.getAttribute('data-k')]; if(!v) return;
+        try{ await navigator.clipboard.writeText(v); showToast(cp.getAttribute('data-k')==='mdp'?'✓ Mot de passe copié':'✓ Identifiant copié'); }catch(x){ showToast(`${icon('alert',13)} Copie impossible`); } return; }
+    if(t.closest('[data-af-recharger]')){ state.afLoaded=false; render(); return; }
+    const ed=t.closest('[data-af-edit]'); if(ed&&!t.closest('a')){ state.afEdit=ed.getAttribute('data-af-edit'); state.afEditVoir=false; render(); setTimeout(()=>document.getElementById(state.afEdit==='new'?'af_type_achat':'af_nom')?.focus(),50); return; }
+    if(t.closest('[data-af-edit-voir]')){ const v={}; AF_COLS.concat([['notes']]).forEach(([k])=>{ const i=document.getElementById('af_'+k); if(i) v[k]=i.value; }); state.afEditVoir=!state.afEditVoir; render(); Object.entries(v).forEach(([k,x])=>{ const i=document.getElementById('af_'+k); if(i) i.value=x; }); return; }
+    if(t.closest('[data-af-fermer]')||(t.matches&&t.matches('[data-af-fond]'))){ state.afEdit=null; state.afEditVoir=false; render(); return; }
+    if(t.closest('[data-af-sauver]')){ const o={}; AF_COLS.concat([['notes']]).forEach(([k])=>{ o[k]=afNet(document.getElementById('af_'+k)?.value)||null; });
+        if(!o.nom){ showToast(`${icon('alert',13)} Indiquez le nom du fournisseur`); return; }
+        o.maj=new Date().toISOString(); o.maj_par=adminName();
+        try{ if(state.afEdit==='new') await afEcrire('POST',null,o); else await afEcrire('PATCH',state.afEdit,o);
+            logAction('Annuaire fournisseurs',[{id:null,desc:o.nom}],state.afEdit==='new'?'ajouté':'modifié');
+            state.afEdit=null; state.afEditVoir=false; await afCharger(); render(); showToast('✓ Enregistré'); }
+        catch(err){ showToast(`${icon('alert',13)} Non enregistré : ${esc(err.message)}`); } return; }
+    if(t.closest('[data-af-suppr]')){ const f=(state.af||[]).find(x=>String(x.id)===String(state.afEdit)); if(!f||!confirm(`Supprimer « ${f.nom} » de l’annuaire ?\n\nCette suppression est définitive.`)) return;
+        try{ await afEcrire('DELETE',f.id); logAction('Annuaire fournisseurs',[{id:null,desc:f.nom}],'supprimé'); state.afEdit=null; await afCharger(); render(); showToast('Fournisseur supprimé'); }
+        catch(err){ showToast(`${icon('alert',13)} Suppression impossible : ${esc(err.message)}`); } return; }
+});
 /* ══ NOTIFICATIONS (onglet) : ce qui s'est passé, à marquer « vu » ══ */
 const NT_CATS=[['all','Toutes'],['dem','Demandes'],['att','Points d’attention'],['bat','Bâtiment']];
 async function loadNotifsVues(){ try{ const all=(await paramGet('notifsVues'))||{}; const me=all[userEmail()]||null; state.nv=me||{depuis:new Date(Date.now()-7*864e5).toISOString(),vus:{}}; if(!me) ntSave(); }catch(e){ state.nv=state.nv||{depuis:new Date(Date.now()-7*864e5).toISOString(),vus:{}}; } state.nvLoaded=true; }
@@ -6452,7 +6570,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
 // ── Nouvelle version en ligne : bandeau cliquable « Actualiser » (comme Gestion Collaborateurs) ──
 // VERSION_PAGE doit rester identique au CACHE de sw.js : les deux sont changés à chaque mise en ligne.
 (function(){
-    const VERSION_PAGE='commandes-v139'; let affiche=false, dernier=0;
+    const VERSION_PAGE='commandes-v140'; let affiche=false, dernier=0;
     function montrer(){ if(affiche) return; affiche=true;
         const b=document.createElement('button'); b.type='button'; b.id='maj-dispo';
         b.innerHTML='<span style="font-size:16px">🔄</span><span>Nouvelle version de l’appli</span><b style="background:#fff;color:var(--accent,#2c5f85);border-radius:999px;padding:4px 12px">Actualiser</b>';
