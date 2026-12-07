@@ -1538,6 +1538,7 @@ async function authLienInvite(email,nom){
     const back = location.origin + location.pathname;
     await authCall(`otp?redirect_to=${encodeURIComponent(back)}`, { email, create_user:true, data:{ nom, invite:true } });
 }
+async function authCodeInvite(email,code){ authSave(sessionFrom(await authCall('verify', { type:'email', email, token:code }))); }
 function inviteInfo(){
     if(!AUTH||!AUTH.user||assistanteName()||isAdmin()) return null;
     const e=userEmail(); if(!e.endsWith(INVITE_DOMAINE)) return null;
@@ -2282,8 +2283,8 @@ function renderInlineForm(m){
 function renderLogin(){
     const mode = state.authMode || 'login';
     const pourAdmin = state.vue === 'admin';
-    const titre = {login: pourAdmin ? 'Accès administration' : 'Connexion', signup:'Créer mon compte', forgot:'Mot de passe oublié', reset:'Nouveau mot de passe', invite:'Je suis invité(e)', inviteEnvoye:'Vérifiez votre messagerie'}[mode];
-    const sous = {login:'Connectez-vous avec votre email professionnel', signup:'Première connexion : choisissez votre mot de passe', forgot:'Recevez un lien pour choisir un nouveau mot de passe', reset:'Choisissez votre nouveau mot de passe', invite:'Recevez un lien d’accès sur votre adresse professionnelle', inviteEnvoye:''}[mode];
+    const titre = {login: pourAdmin ? 'Accès administration' : 'Connexion', signup:'Créer mon compte', forgot:'Mot de passe oublié', reset:'Nouveau mot de passe', invite:'Je suis invité(e)', inviteEnvoye:'Entrez votre code'}[mode];
+    const sous = {login:'Connectez-vous avec votre email professionnel', signup:'Première connexion : choisissez votre mot de passe', forgot:'Recevez un lien pour choisir un nouveau mot de passe', reset:'Choisissez votre nouveau mot de passe', invite:'Recevez un code d’accès sur votre adresse professionnelle', inviteEnvoye:''}[mode];
     const err = state.authError ? `<div style="background:#fef2f2;color:#b91c1c;border-radius:10px;padding:9px 12px;font-size:13px;margin-bottom:12px;text-align:left;">${esc(state.authError)}</div>` : '';
     const info = state.authInfo ? `<div style="background:#f0fdf4;color:#15803d;border-radius:10px;padding:9px 12px;font-size:13px;margin-bottom:12px;text-align:left;">${esc(state.authInfo)}</div>` : '';
     const lien = (m, l) => `<button data-auth-mode="${m}" style="background:none;border:none;color:var(--accent);cursor:pointer;font-size:13px;font-weight:600;padding:4px;">${l}</button>`;
@@ -2294,13 +2295,15 @@ function renderLogin(){
            <div style="display:flex;justify-content:space-between;gap:8px;margin-top:12px;flex-wrap:wrap;">${lien('signup','Première connexion ?')}${lien('forgot','Mot de passe oublié ?')}</div>`
         + (pourAdmin ? '' : `<div style="display:flex;align-items:center;gap:10px;margin:18px 0 14px;color:#94a3b8;font-size:12px;"><span style="flex:1;height:1px;background:#e5e7eb"></span>ou<span style="flex:1;height:1px;background:#e5e7eb"></span></div>
            <button data-auth-mode="invite" class="lg-invite">${icon('user',20)} Je suis invité(e)</button>
-           <div style="font-size:12px;color:#8b93a1;margin-top:8px;">Vous n’avez pas de compte ? Recevez un lien d’accès sur votre adresse professionnelle.</div>`);
+           <div style="font-size:12px;color:#8b93a1;margin-top:8px;">Vous n’avez pas de compte ? Recevez un code d’accès sur votre adresse professionnelle.</div>`);
     else if (mode === 'invite') corps = champ('authNom','text','Prénom NOM','name',lsGet('invite_nom')||'') + champ('authEmail','email','prenom.nom'+INVITE_DOMAINE,'email',lsGet('invite_email')||'')
         + `<div style="font-size:12px;color:#64748b;text-align:left;margin:-2px 0 12px;">Seules les adresses <b>${INVITE_DOMAINE}</b> sont acceptées.</div>
-           <button id="authSubmit" class="btn-primary" style="width:100%;padding:14px;">${icon('mail',15)} Recevoir mon lien d’accès</button>
+           <button id="authSubmit" class="btn-primary" style="width:100%;padding:14px;">${icon('mail',15)} Recevoir mon code</button>
            <div style="margin-top:10px;">${lien('login','← Retour à la connexion')}</div>`;
-    else if (mode === 'inviteEnvoye') corps = `<div style="color:#475569;margin:-6px 0 14px;font-size:14px;line-height:1.55;">Un lien d’accès a été envoyé à <b>${esc(lsGet('invite_email')||'')}</b>.<br>Cliquez dessus pour ouvrir la page de demande.</div>
-           <div style="font-size:12px;color:#8b93a1;">Pas reçu ? Regardez les courriers indésirables · ${lien('invite','Renvoyer')}</div>
+    else if (mode === 'inviteEnvoye') corps = `<div style="color:#475569;margin:-6px 0 14px;font-size:14px;line-height:1.55;">Un code a été envoyé à <b>${esc(lsGet('invite_email')||'')}</b>.<br>Tapez-le ci-dessous.</div>
+           <input id="authCode" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="10" class="form-input" placeholder="••••••" style="margin-bottom:12px;text-align:center;font-size:26px;letter-spacing:.35em;font-weight:700;">
+           <button id="authSubmit" class="btn-primary" style="width:100%;padding:14px;">Valider</button>
+           <div style="font-size:12px;color:#8b93a1;margin-top:12px;">Pas reçu ? Regardez les courriers indésirables · ${lien('invite','Renvoyer un code')}</div>
            <div style="margin-top:6px;">${lien('login','← Retour à la connexion')}</div>`;
     else if (mode === 'signup') corps = champ('authEmail','email','Email professionnel','username',lsGet('auth_last_email')||'') + champ('authNom','text','Prénom NOM','name') + champ('authPass','password','Mot de passe (6 caractères min.)','new-password') + champ('authPass2','password','Confirmez le mot de passe','new-password')
         + `<button id="authSubmit" class="btn-primary" style="width:100%;padding:14px;">Créer mon compte</button>
@@ -6099,7 +6102,11 @@ function attachEvents(){
                     if(!email.endsWith(INVITE_DOMAINE)) return fail(`Seules les adresses professionnelles ${INVITE_DOMAINE} sont acceptées`);
                     lsSet('invite_nom',nom); lsSet('invite_email',email);
                     await authLienInvite(email,nom);
-                    return setState({authMode:'inviteEnvoye',authError:'',authInfo:''});
+                    setState({authMode:'inviteEnvoye',authError:'',authInfo:''}); setTimeout(()=>document.getElementById('authCode')?.focus(),60); return;
+                }else if(mode==='inviteEnvoye'){
+                    const code=(document.getElementById('authCode')?.value||'').replace(/\D/g,''), em=lsGet('invite_email')||'';
+                    if(code.length<6) return fail('Tapez le code reçu par email');
+                    try{ await authCodeInvite(em,code); }catch(err){ return fail(/expired|invalid/i.test(err.message)?'Code incorrect ou expiré : vérifiez-le ou demandez un nouveau code':err.message); }
                 }else if(mode==='forgot'){
                     if(!email) return fail('Saisissez votre email');
                     await authRecover(email);
@@ -6605,7 +6612,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
 // ── Nouvelle version en ligne : bandeau cliquable « Actualiser » (comme Gestion Collaborateurs) ──
 // VERSION_PAGE doit rester identique au CACHE de sw.js : les deux sont changés à chaque mise en ligne.
 (function(){
-    const VERSION_PAGE='commandes-v141'; let affiche=false, dernier=0;
+    const VERSION_PAGE='commandes-v142'; let affiche=false, dernier=0;
     function montrer(){ if(affiche) return; affiche=true;
         const b=document.createElement('button'); b.type='button'; b.id='maj-dispo';
         b.innerHTML='<span style="font-size:16px">🔄</span><span>Nouvelle version de l’appli</span><b style="background:#fff;color:var(--accent,#2c5f85);border-radius:999px;padding:4px 12px">Actualiser</b>';
