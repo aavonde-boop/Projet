@@ -1079,11 +1079,11 @@ const EMAIL_KINDS = {
     adminAjout: { pour:'ADMINISTRATEUR', titre:'Commande ajoutée par un admin', couleur:'#6d28d9', fond:'#f5f3ff', emoji:'📝', sujet:'[Admin] Ajoutée',
                   intro: () => `Une commande a été saisie directement dans l’administration. Aucune action n’est nécessaire.`,
                   bouton:'Voir dans l’appli', pourquoi:'Vous recevez cet email car vous êtes administrateur de Gestion des services.' },
-    copie:      { pour:'VOTRE DEMANDE', titre:'Demande bien reçue', couleur:'#1d4ed8', fond:'#eff6ff', emoji:'📨', sujet:'Demande reçue',
-                  intro: c => `Bonjour ${c._prenom}, votre demande a bien été transmise. Vous recevrez un autre email dès qu’elle sera prise en charge.`,
+    copie:      { pour:'VOTRE DEMANDE', titre:'Demande envoyée, en attente', couleur:'#b45309', fond:'#fffbeb', emoji:'⏳', sujet:'Demande envoyée',
+                  intro: c => `Bonjour ${c._prenom}, votre demande a bien été envoyée. Elle est en attente de prise en charge par Julia ou Arnaud. Vous recevrez un second email dès qu’elle sera prise en charge.`,
                   bouton:'Suivre ma demande', pourquoi:'Vous recevez cette copie car vous l’avez demandée en envoyant votre demande.' },
-    accuse:     { pour:'VOTRE DEMANDE', titre:'Demande bien reçue', couleur:'#1d4ed8', fond:'#eff6ff', emoji:'📨', sujet:'Bien reçue',
-                  intro: c => `Bonjour ${c._prenom}, votre demande a bien été reçue. Nous nous en occupons.`,
+    accuse:     { pour:'VOTRE DEMANDE', titre:'Demande prise en charge', couleur:'#15803d', fond:'#f0fdf4', emoji:'✅', sujet:'Prise en charge',
+                  intro: c => `Bonjour ${c._prenom}, bonne nouvelle : votre demande est prise en charge. Nous nous en occupons.`,
                   bouton:'Suivre ma demande', pourquoi:'Vous recevez cet email car vous avez fait cette demande.' },
     valide:     { pour:'VOTRE DEMANDE', titre:'Demande validée', couleur:'#15803d', fond:'#f0fdf4', emoji:'✅', sujet:'Validée',
                   intro: c => `Bonjour ${c._prenom}, bonne nouvelle : votre demande est validée.`,
@@ -6617,7 +6617,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
 // ── Nouvelle version en ligne : bandeau cliquable « Actualiser » (comme Gestion Collaborateurs) ──
 // VERSION_PAGE doit rester identique au CACHE de sw.js : les deux sont changés à chaque mise en ligne.
 (function(){
-    const VERSION_PAGE='commandes-v144'; let affiche=false, dernier=0;
+    const VERSION_PAGE='commandes-v145'; let affiche=false, dernier=0;
     function montrer(){ if(affiche) return; affiche=true;
         const b=document.createElement('button'); b.type='button'; b.id='maj-dispo';
         b.innerHTML='<span style="font-size:16px">🔄</span><span>Nouvelle version de l’appli</span><b style="background:#fff;color:var(--accent,#2c5f85);border-radius:999px;padding:4px 12px">Actualiser</b>';

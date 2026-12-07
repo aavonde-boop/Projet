@@ -21,7 +21,7 @@
 import nodemailer from "npm:nodemailer@6.9.16";
 
 type Row = Record<string, any>;
-type Ev = { uid: string; start: Wall; minutes: number; title: string; location: string; desc: string; alarm: number; libre?: boolean; sansAlarme?: boolean };
+type Ev = { uid: string; start: Wall; minutes: number; title: string; location: string; desc: string; alarm: number; libre?: boolean; sansAlarme?: boolean; html?: string };
 type Wall = { y: number; mo: number; d: number; h: number; mi: number }; // heure de Paris
 
 const TZ = "Europe/Paris";
@@ -96,6 +96,44 @@ function messageCommande(c: Row, start: Wall) {
   L.push("", "Merci de me confirmer la prise en compte.", "", "Cordialement,");
   return L.join("\n");
 }
+// ── Version mise en page (HTML) de l'invitation, dans le style des emails de l'appli ──
+const APP_URL = "https://aavonde-boop.github.io/Projet/GestionCommandes/";
+const COUL: Record<string, string[]> = { repas: ["#c2410c", "#fff7ed", "🍽️"], taxi: ["#a16207", "#fefce8", "🚕"], coursier: ["#7c3aed", "#f5f3ff", "📦"], hotel: ["#0f766e", "#f0fdfa", "🏨"], commande: ["#475569", "#f1f5f9", "🧾"] };
+const h = (s: any) => String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+export const STATUT_CMD = "<!--STATUT-->";
+export function carteHtml(c: Row, start: Wall, message: string): string {
+  const k = COUL[c.type] || COUL.commande; const col = k[0], fond = k[1], emo = k[2];
+  const dd = parseDay(c.date_depart);
+  const quand = c.type === "hotel"
+    ? (String(jourLong(start)) + " → " + String(dd ? jourLong(dd) : "—"))
+    : (String(jourLong(start)) + " " + String(start.y) + String(c.heure ? (" · " + String(c.heure)) : ""));
+  const lignes: string[][] = [];
+  if (c.type === "taxi") { lignes.push(["Départ", c.depart || c.lieu || "—"], ["Arrivée", c.arrivee || "—"]); if (c.vol) lignes.push(["Vol / train", c.vol]); if (c.tel) lignes.push(["Téléphone", c.tel]); }
+  else if (c.lieu) lignes.push([c.type === "hotel" ? "Ville" : "Lieu / salle", c.lieu]);
+  if (c.type === "repas" || c.type === "hotel") lignes.push(["Personnes", String(c.nb || 1)]);
+  if (c.type === "commande" && c.descr) lignes.push(["Articles", c.descr]);
+  if (c.presta) lignes.push(["Prestataire", c.presta]);
+  if (c.pour_qui) lignes.push(["Pour", c.pour_qui]);
+  lignes.push(["Demandé par", c.demandeur || "—"]);
+  if (c.comment) lignes.push(["Précisions", c.comment]);
+  const titre = c.type === "repas" ? cap(c.descr || "Repas") : (TYPE[c.type] || (c.type === "coursier" ? "Coursier" : "Demande"));
+  const rows = lignes.map((l) => ("<tr><td style=\"padding:7px 0;color:#64748b;font-size:13px;width:130px;vertical-align:top\">" + h(l[0]) + "</td><td style=\"padding:7px 0;color:#0f172a;font-size:14px;font-weight:600\">" + h(l[1]).replace(/\n/g, "<br>") + "</td></tr>")).join("");
+  return "<div style=\"font-family:Segoe UI,Arial,sans-serif;max-width:560px;margin:0 auto;background:#ffffff;border:1px solid #e5e7eb;border-radius:12px;overflow:hidden\">"
+    + "<div style=\"background:" + col + ";color:#ffffff;padding:14px 20px;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase\">Gestion des services · Nouvelle demande</div>"
+    + STATUT_CMD
+    + "<div style=\"background:" + fond + ";padding:18px 20px\"><div style=\"font-size:22px;font-weight:700;color:#0f172a\">" + emo + " " + h(titre) + "</div>"
+    + "<div style=\"margin-top:6px;font-size:15px;color:" + col + ";font-weight:700\">" + h(quand) + "</div></div>"
+    + "<div style=\"padding:8px 20px 4px\"><table style=\"width:100%;border-collapse:collapse\">" + rows + "</table></div>"
+    + (c.code ? ("<div style=\"margin:6px 20px 0;padding:8px 12px;background:#f1f5f9;border-radius:8px;font-size:13px;color:#334155\">Code de suivi : <b style=\"font-family:Consolas,monospace\">" + h(c.code) + "</b></div>") : "")
+    + "<div style=\"margin:14px 20px 0;font-size:12px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.06em\">Message prêt à envoyer au prestataire</div>"
+    + "<div style=\"margin:6px 20px 0;padding:12px 14px;border:1px dashed #cbd5e1;border-radius:8px;font-size:13px;color:#334155;line-height:1.5\">" + h(message).replace(/\n/g, "<br>") + "</div>"
+    + "<div style=\"padding:18px 20px 20px\"><a href=\"" + APP_URL + "\" style=\"display:inline-block;background:" + col + ";color:#ffffff;text-decoration:none;padding:10px 18px;border-radius:8px;font-weight:700;font-size:14px\">Ouvrir dans Gestion des services →</a></div>"
+    + "</div>";
+}
+export function avecCommande(ev: Ev): Ev {
+  const banner = "<div style=\"background:#dcfce7;color:#15803d;padding:10px 20px;font-weight:700;font-size:14px\">✅ Commande passée</div>";
+  return { ...ev, title: ("✅ " + String(ev.title)), desc: ("Commande passée.\n\n" + String(ev.desc)), html: ev.html ? ev.html.replace(STATUT_CMD, banner) : ev.html };
+}
 export function rappels(c: Row, now: Wall = parisNow()): Ev[] {
   const day = parseDay(c.date); if (!day) return [];
   const hm = heureMin(c.heure);
@@ -127,7 +165,7 @@ export function rappels(c: Row, now: Wall = parisNow()): Ev[] {
   const lbl = c.type === "hotel" ? "Arrivée hôtel" : c.type === "commande" ? "Livraison" : k.kind;
   out.push({
     uid: (String(c.id) + "-miseenplace@gestion-commandes"), start: addMin(start, -avant), minutes: avant + (c.type === "repas" ? 30 : 0),
-    title: (String(c.heure ? (String(c.heure) + " ") : "") + String(lbl) + " " + String(c.type === "commande" ? (c.presta || k.qui) : k.qui) + String(lieu ? (" · " + lieu) : "")), location: lieu, desc: infos, alarm: 15,
+    title: (String(c.heure ? (String(c.heure) + " ") : "") + String(lbl) + " " + String(c.type === "commande" ? (c.presta || k.qui) : k.qui) + String(lieu ? (" · " + lieu) : "")), location: lieu, desc: infos, html: carteHtml(c, start, messageCommande(c, start)), alarm: 15,
   });
   return out;
 }
@@ -149,6 +187,7 @@ export function ics(ev: Ev, method: "REQUEST" | "CANCEL", organizer: string, att
     "BEGIN:VEVENT", ("UID:" + String(ev.uid)), ("SEQUENCE:" + String(sequence)), ("DTSTAMP:" + String(stamp)),
     ("DTSTART;TZID=" + String(TZ) + ":" + String(icsWall(ev.start))), ("DTEND;TZID=" + String(TZ) + ":" + String(icsWall(addMin(ev.start, ev.minutes)))),
     fold(("SUMMARY:" + String(esc(ev.title)))), ev.location ? fold(("LOCATION:" + String(esc(ev.location)))) : "", fold(("DESCRIPTION:" + String(esc(ev.desc)))),
+    method !== "CANCEL" && ev.html ? fold(("X-ALT-DESC;FMTTYPE=text/html:" + String(esc("<!DOCTYPE html><html><body>" + ev.html + "</body></html>")))) : "",
     fold(("ORGANIZER;CN=Gestion des services:mailto:" + String(organizer))),
     // Rappel « Commander » : déjà accepté et affiché « Disponible » ; les autres rappels ne changent pas
     ...attendees.map((a) => fold(("ATTENDEE;ROLE=REQ-PARTICIPANT;PARTSTAT=" + String(ev.libre ? "ACCEPTED" : "NEEDS-ACTION") + ";RSVP=FALSE:mailto:" + String(a)))),
@@ -225,13 +264,14 @@ async function resync(req: Request, now: Wall) {
     const evs = rappels(row, now).map((e) => {
       const cmdEv = e.uid.includes("-commande@");
       const m: "REQUEST" | "CANCEL" = (sans || cmdEv) ? "CANCEL" : "REQUEST";
-      return { ev: (!cmdEv && s.cmd ? { ...e, title: ("✅ " + String(e.title)), desc: ("Commande passée.\n\n" + String(e.desc)) } : e), m };
+      return { ev: (!cmdEv && s.cmd ? avecCommande(e) : e), m };
     });
     for (const { ev, m: method } of evs) {
       await transport.sendMail({
         from: ("\"Gestion des services\" <" + String(user) + ">"), to,
         subject: method === "CANCEL" ? ("Retiré : " + String(ev.title)) : ev.title,
         text: method === "CANCEL" ? "Rappel retiré de votre agenda." : ev.desc,
+        ...(method !== "CANCEL" && ev.html ? { html: ev.html } : {}),
         icalEvent: { method, filename: "invitation.ics", content: ics(ev, method, user, to, seq) },
       });
       mails++;
@@ -268,7 +308,7 @@ Deno.serve(async (req) => {
     let evs = rappels(row, now);
     // Plus de rappel « commander » : seule la mise en place est envoyée (l'annulation retire aussi les anciens rappels « commander »)
     if (method === "REQUEST") evs = evs.filter((e) => !e.uid.includes("-commande@"));
-    if (p.type === "COMMANDE") evs = evs.map((e) => ({ ...e, title: ("✅ " + String(e.title)), desc: ("Commande passée.\n\n" + String(e.desc)) }));
+    if (p.type === "COMMANDE") evs = evs.map(avecCommande);
     const seq = Math.floor(Date.now() / 1000) - 1760000000; // croissant : chaque mise à jour remplace la précédente
     // Port 465 (SSL) : les ports 25 et 587 sont bloqués dans les Edge Functions Supabase
     const transport = nodemailer.createTransport({ host: "smtp-relay.brevo.com", port: 465, secure: true, auth: { user: login, pass: key } });
@@ -278,6 +318,7 @@ Deno.serve(async (req) => {
         from: ("\"Gestion des services\" <" + String(user) + ">"), to,
         subject: method === "CANCEL" ? ("Annulé : " + String(ev.title)) : ev.title,
         text: method === "CANCEL" ? "Cette demande a été annulée : le rappel est retiré de votre agenda." : ev.desc,
+        ...(method !== "CANCEL" && ev.html ? { html: ev.html } : {}),
         icalEvent: { method, filename: "invitation.ics", content },
       });
     }
