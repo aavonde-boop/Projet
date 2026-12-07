@@ -2025,7 +2025,7 @@ function mesDemandesHtml(m){
 function renderHome(m){
     const att=state.data.filter(c=>c.pris==="En attente").length;
     const f=state.form;
-    const _inv=inviteInfo(); if(_inv&&!f.sent&&!f._invPre){ f._invPre=true; f.invite=true; f.dem=_inv.nom; f.inviteMail=_inv.email; if(!f.pourQui.length){ f.pourQui=['__autre__']; f.pourQuiAutre=_inv.nom; } if(!f.participants) f.participants=_inv.nom; }
+    const _inv=inviteInfo(); if(_inv&&!f.sent&&!f._invPre){ f._invPre=true; f.invite=true; f.dem=_inv.nom; f.inviteMail=_inv.email; f.pourQui=['__autre__']; }
     if(!f.dem&&!f.invite&&!assistanteName()){ const last=lsGet('nf_dem'); if(last&&demandeursEquipe(isAdmin()).includes(last)) f.dem=last; }
     const prenom=AUTH?String(userName()||'').split(' ')[0]:'';
     const actions=`<div class="nf-acts">
@@ -2184,7 +2184,10 @@ function renderInlineForm(m){
         :`<div class="nf-row">${(()=>{ const B=demandeursEquipe(isAdmin()); if(isAdmin()&&userName()&&!B.some(x=>_pn(x)===_pn(userName()))) B.push(userName()); if(!f.invite&&f.dem&&!B.includes(f.dem)) B.push(f.dem); return B; })().map(a=>chip('set','dem',a,esc(a),!f.invite&&f.dem===a)).join('')}${isAdmin()?`<button type="button" data-nf="invite" class="nf-chip ${f.invite?'on':''}">${icon('user',13)} Invité(e)</button>`:''}</div>
             ${f.invite?`<div class="nf-grid2" style="margin-top:8px;"><input id="formInvite" type="text" class="form-input nf-in" value="${esc(f.dem||'')}" placeholder="Votre prénom et nom *" autocomplete="name"><input id="formInviteMail" type="email" class="form-input nf-in" style="text-transform:none;" value="${esc(f.inviteMail||'')}" placeholder="Votre email (pour la confirmation)" autocomplete="email"></div><div class="nf-hint" style="margin-top:6px;">Vous n’avez pas de compte : votre demande sera traitée par ${esc(equipe().polyvalente[0])}.</div>`:''}`;
     let qui='';
-    if(T==='repas'){
+    if(_iv){ // invité : saisie libre uniquement, aucune proposition de noms
+        if(T==='repas') qui=lbl('Participants du repas *')+`<input id="formParticipants" type="text" class="form-input nf-in" value="${esc(f.participants||'')}" placeholder="Prénom NOM, Prénom NOM…">`;
+        else { f.pourQui=['__autre__']; qui=lbl('Pour qui ? *','prénom et nom')+`<input id="pourQuiAutreInput" type="text" class="form-input nf-in" placeholder="Prénom NOM" value="${esc(f.pourQuiAutre||'')}">`; }
+    } else if(T==='repas'){
         const deja=String(f.participants||'').toUpperCase();
         const sugg=settings.directeurs.filter(d=>!deja.includes(String(d).toUpperCase()));
         qui=lbl('Participants du repas *')+`<input id="formParticipants" type="text" class="form-input nf-in" value="${esc(f.participants||'')}" placeholder="Ex : Jean Dupont, Marie Martin…">`
@@ -6614,7 +6617,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
 // ── Nouvelle version en ligne : bandeau cliquable « Actualiser » (comme Gestion Collaborateurs) ──
 // VERSION_PAGE doit rester identique au CACHE de sw.js : les deux sont changés à chaque mise en ligne.
 (function(){
-    const VERSION_PAGE='commandes-v143'; let affiche=false, dernier=0;
+    const VERSION_PAGE='commandes-v144'; let affiche=false, dernier=0;
     function montrer(){ if(affiche) return; affiche=true;
         const b=document.createElement('button'); b.type='button'; b.id='maj-dispo';
         b.innerHTML='<span style="font-size:16px">🔄</span><span>Nouvelle version de l’appli</span><b style="background:#fff;color:var(--accent,#2c5f85);border-radius:999px;padding:4px 12px">Actualiser</b>';
