@@ -924,7 +924,7 @@ async function loadSettingsFromDB() {
         if (map.prestatairesCommande) settings.prestatairesCommande = map.prestatairesCommande;
         if (map.prestatairesHotel)    settings.prestatairesHotel    = map.prestatairesHotel;
         if (map.emails)               settings.emails               = map.emails;
-        if (map.adminEmails)          settings.adminEmails          = map.adminEmails;
+        if (map.adminEmails)          { settings.adminEmails = map.adminEmails; window._adminsLus = true; }
         if (map.loginObligatoire !== undefined && map.loginObligatoire !== null) settings.loginObligatoire = !!map.loginObligatoire;
         if (map.prestaInfo)           settings.prestaInfo           = map.prestaInfo;
         if (map.marque)               settings.marque               = map.marque;
@@ -1548,7 +1548,8 @@ function inviteInfo(){
 async function authUpdate(fields){ const u = await authCall('user', fields, 'PUT'); if (AUTH) authSave({ ...AUTH, user: u }); return u; }
 const userEmail = () => String(AUTH?.user?.email || '').trim().toLowerCase();
 function adminList(){ return (settings.adminEmails||[]).map(e=>String(e).trim().toLowerCase()).filter(Boolean); }
-function isAdmin(){ if (!AUTH) return false; const l = adminList(); return l.length ? l.includes(userEmail()) : true; }
+// Liste vide = tout compte est administrateur, mais seulement si la liste a vraiment été lue (sinon : invité pris pour un admin)
+function isAdmin(){ if (!AUTH) return false; const l = adminList(); return l.length ? l.includes(userEmail()) : !!window._adminsLus; }
 function assistanteName(){ const e = userEmail(); if (!e) return null; const hit = Object.entries(settings.emails||{}).find(([,m]) => String(m||'').trim().toLowerCase() === e); return hit ? hit[0] : null; }
 function emailAutorise(e){ e = String(e||'').trim().toLowerCase(); return adminList().includes(e) || Object.values(settings.emails||{}).some(m => String(m||'').trim().toLowerCase() === e) || !adminList().length; }
 function userName(){ return AUTH ? (AUTH.user?.user_metadata?.nom || assistanteName() || userEmail().split('@')[0]) : ''; }
@@ -6116,6 +6117,7 @@ function attachEvents(){
                     if(pw!==pw2) return fail('Les deux mots de passe ne correspondent pas');
                     await authUpdate({password:pw});
                 }
+                try{ await loadSettingsFromDB(); }catch(e){} // relire les réglages avec le compte connecté (liste des administrateurs)
                 const admin=isAdmin();
                 setState({authMode:'login',authError:'',authInfo:'',loginScreen:false,authed:admin,vue:state.vue==='admin'&&admin?'admin':state.vue==='admin'?'admin':'select',adminTab:'dashboard'});
                 showToast(`✓ Bonjour ${userName().split(' ')[0]}`);
@@ -6612,7 +6614,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
 // ── Nouvelle version en ligne : bandeau cliquable « Actualiser » (comme Gestion Collaborateurs) ──
 // VERSION_PAGE doit rester identique au CACHE de sw.js : les deux sont changés à chaque mise en ligne.
 (function(){
-    const VERSION_PAGE='commandes-v142'; let affiche=false, dernier=0;
+    const VERSION_PAGE='commandes-v143'; let affiche=false, dernier=0;
     function montrer(){ if(affiche) return; affiche=true;
         const b=document.createElement('button'); b.type='button'; b.id='maj-dispo';
         b.innerHTML='<span style="font-size:16px">🔄</span><span>Nouvelle version de l’appli</span><b style="background:#fff;color:var(--accent,#2c5f85);border-radius:999px;padding:4px 12px">Actualiser</b>';
