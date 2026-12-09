@@ -1349,7 +1349,7 @@ function appToRow(c) {
 // Nombre de personnes d'un repas : jamais moins que le nombre de participants nommés
 function compteNoms(s){ return String(s||'').split(/[,;\n\/]+|\s+et\s+|\s+&\s+/i).map(x=>x.trim()).filter(x=>x&&/[a-zà-ÿ]/i.test(x)).length; }
 function nbAvecNoms(r){ const n=parseInt(r.nb)||0; return (r.type||'repas')==='repas'?Math.max(n,compteNoms(r.pour_qui)):(r.nb||0); }
-function nfSyncNb(f){ if(!f||f.type!=='repas') return; const k=compteNoms(f.participants); f.nb=String(f.nbTouche?Math.max(parseInt(f.nb)||1,k):Math.max(1,k)); }
+function nfSyncNb(f){ if(!f||f.type!=='repas') return; f.participants=nfQui(f); const k=compteNoms(f.participants); f.nb=String(f.nbTouche?Math.max(parseInt(f.nb)||1,k):Math.max(1,k)); }
 async function dbLoad() {
     await sbPret();
     try {
@@ -2112,22 +2112,27 @@ function nfRecents(type,champ,n=4){
 }
 function nfNuits(f){ if(f.dateFin){ const a=parseDate(f.date), b=parseDate(f.dateFin); if(a&&b) return Math.max(1,Math.round((b-a)/864e5)); } return Math.max(1,parseInt(f.nights)||1); }
 function nfDepart(f){ if(f.dateFin) return f.dateFin; const d=parseDate(f.date); if(!d) return ''; const x=new Date(d); x.setDate(x.getDate()+nfNuits(f)); return isoDay(x); }
-function nfQui(f){ if(f.type==='repas') return f.participants||'';
+// Repas : les anciens « participants » (texte libre) sont repris en directeurs + autres personnes
+function nfPartConv(f){ if(f.type!=='repas'||f._pc) return; f._pc=true; if((f.pourQui||[]).length||!String(f.participants||'').trim()) return;
+    const N=String(f.participants).split(/[,;\n]+/).map(x=>x.trim()).filter(Boolean), D=settings.directeurs||[];
+    const dir=N.filter(x=>D.includes(x)), aut=N.filter(x=>!D.includes(x));
+    f.pourQui=dir.length?dir:(aut.length?['__autre__']:[]); if(!dir.length&&aut.length){ f.pourQuiAutre=aut.shift(); }
+    f.autres=aut; f.autresOui=aut.length?true:false; }
+function nfQui(f){ nfPartConv(f);
     const L=[...(f.pourQui||[]).filter(v=>v!=='__autre__'),...((f.pourQui||[]).includes('__autre__')?[String(f.pourQuiAutre||'').trim()]:[]),...(f.autresOui?(f.autres||[]).map(x=>String(x||'').trim()):[])].filter(Boolean);
     return L.join(', '); }
 // Prénom et nom obligatoires : au moins deux mots
 const nomComplet=s=>String(s||'').trim().split(/\s+/).filter(w=>w.replace(/[^\p{L}]/gu,'').length>=1).length>=2;
 function nfQuiErreur(f){
-    if(f.type==='repas') return '';
     if((f.pourQui||[]).includes('__autre__')&&!nomComplet(f.pourQuiAutre)) return 'le prénom et le nom de la personne';
     if(f.autresOui){ const A=(f.autres||[]); if(!A.length||A.some(x=>!nomComplet(x))) return 'le prénom et le nom de chaque autre personne'; }
-    if(f.autresOui==null&&(f.pourQui||[]).length&&!inviteInfo()) return 'la réponse « D’autres personnes ? »';
+    if(f.autresOui==null&&(f.pourQui||[]).length&&!inviteInfo()) return f.type==='repas'?'la réponse « D’autres participants ? »':'la réponse « D’autres personnes ? »';
     return '';
 }
 /* « D'autres personnes ? » puis une ligne Prénom NOM par personne */
 function nfAutresHtml(f,chip){
     const A=f.autres&&f.autres.length?f.autres:[''];
-    return `<div style="margin-top:14px;"><div class="nf-lbl" style="font-size:13px;font-weight:600;color:var(--ink);margin-bottom:6px;">D’autres personnes ? *</div>
+    return `<div style="margin-top:14px;"><div class="nf-lbl" style="font-size:13px;font-weight:600;color:var(--ink);margin-bottom:6px;">${f.type==='repas'?'D’autres participants ? *':'D’autres personnes ? *'}</div>
         <div class="nf-row">${chip('autres','','non','Non',f.autresOui===false)}${chip('autres','','oui','Oui',f.autresOui===true)}</div>
         ${f.autresOui?`<div style="display:flex;flex-direction:column;gap:8px;margin-top:10px;">${A.map((x,i)=>`<div style="display:flex;align-items:center;gap:8px;"><span style="width:26px;height:26px;border-radius:50%;background:#eef2ff;color:#1d4ed8;font-weight:700;font-size:12.5px;display:flex;align-items:center;justify-content:center;flex-shrink:0;">${i+1}</span><input data-autre-i="${i}" type="text" class="form-input nf-in" placeholder="Prénom NOM" value="${esc(x||'')}" style="flex:1;">${A.length>1?`<button type="button" data-nf="autredel" data-v="${i}" class="af-ic" title="Retirer">${icon('x',14)}</button>`:''}</div>`).join('')}
             <button type="button" data-nf="autreadd" class="nf-chip" style="align-self:flex-start;">${icon('plus',13)} Ajouter une personne</button></div>`:''}</div>`;
@@ -2151,8 +2156,7 @@ function nfEtapes(f){
 function nfErreurs(f){
     const E=[], a=(k,m)=>E.push([k,m]);
     if(!f.dem) a('qui',f.invite?'votre prénom et nom':'le demandeur');
-    if(f.type==='repas'){ if(!String(f.participants||'').trim()) a('qui','les participants'); }
-    else if(!(f.pourQui||[]).length) a('qui','pour qui');
+    if(!nfQui(f)) a('qui',f.type==='repas'?'les participants':'pour qui');
     else { const q=nfQuiErreur(f); if(q) a('qui',q); }
     if(!f.date) a('quand','la date');
     if(f.type!=='hotel'&&!f.heure) a('quand','l’heure');
@@ -2205,19 +2209,14 @@ function renderInlineForm(m){
             ${f.invite?`<div class="nf-grid2" style="margin-top:8px;"><input id="formInvite" type="text" class="form-input nf-in" value="${esc(f.dem||'')}" placeholder="Votre prénom et nom *" autocomplete="name"><input id="formInviteMail" type="email" class="form-input nf-in" style="text-transform:none;" value="${esc(f.inviteMail||'')}" placeholder="Votre email (pour la confirmation)" autocomplete="email"></div><div class="nf-hint" style="margin-top:6px;">Vous n’avez pas de compte : votre demande sera traitée par ${esc(equipe().polyvalente[0])}.</div>`:''}`;
     let qui='';
     if(_iv){ // invité : saisie libre uniquement, aucune proposition de noms
-        if(T==='repas') qui=lbl('Participants du repas *')+`<input id="formParticipants" type="text" class="form-input nf-in" value="${esc(f.participants||'')}" placeholder="Prénom NOM, Prénom NOM…">`;
-        else { f.pourQui=['__autre__']; qui=lbl('Pour qui ? *','prénom et nom')+`<input id="pourQuiAutreInput" type="text" class="form-input nf-in" placeholder="Prénom NOM" value="${esc(f.pourQuiAutre||'')}">`+nfAutresHtml(f,chip); }
-    } else if(T==='repas'){
-        const deja=String(f.participants||'').toUpperCase();
-        const sugg=settings.directeurs.filter(d=>!deja.includes(String(d).toUpperCase()));
-        qui=lbl('Participants du repas *')+`<input id="formParticipants" type="text" class="form-input nf-in" value="${esc(f.participants||'')}" placeholder="Ex : Jean Dupont, Marie Martin…">`
-            +(sugg.length?`<div class="nf-row nf-sugg"><span class="nf-hint">Ajouter :</span>${sugg.map(d=>chip('addpart','participants',d,'+ '+esc(d),false,'style="height:30px;font-size:12.5px;"')).join('')}</div>`:'');
+        { f.pourQui=['__autre__']; qui=lbl(T==='repas'?'Participant du repas *':'Pour qui ? *','prénom et nom')+`<input id="pourQuiAutreInput" type="text" class="form-input nf-in" placeholder="Prénom NOM" value="${esc(f.pourQuiAutre||'')}">`+nfAutresHtml(f,chip); }
     } else {
-        qui=lbl('Pour qui ? *','plusieurs choix possibles')+`<div class="nf-row">${settings.directeurs.map(d=>chip('toggle','pourQui',d,(f.pourQui.includes(d)?icon('check',13)+' ':'')+esc(d),f.pourQui.includes(d))).join('')}${chip('toggle','pourQui','__autre__','Autre…',f.pourQui.includes('__autre__'))}</div>`
+        nfPartConv(f);
+        qui=lbl(T==='repas'?'Participants du repas *':'Pour qui ? *','plusieurs choix possibles')+`<div class="nf-row">${settings.directeurs.map(d=>chip('toggle','pourQui',d,(f.pourQui.includes(d)?icon('check',13)+' ':'')+esc(d),f.pourQui.includes(d))).join('')}${chip('toggle','pourQui','__autre__','Autre…',f.pourQui.includes('__autre__'))}</div>`
             +(f.pourQui.includes('__autre__')?`<input id="pourQuiAutreInput" type="text" class="form-input nf-in" style="margin-top:8px;" placeholder="Prénom NOM" value="${esc(f.pourQuiAutre||'')}">`:'')
             +(f.pourQui.length?nfAutresHtml(f,chip):'');
     }
-    const nQui=T==='repas'?String(f.participants||'').split(',').filter(s=>s.trim()).length:nfQui(f).split(',').filter(s=>s.trim()).length;
+    const nQui=nfQui(f).split(',').filter(s=>s.trim()).length;
     const secQui=sec('users','Pour qui ?',lbl('Demandeur *')+demandeur+`<div style="height:14px"></div>`+qui,nQui?`${nQui} personne${nQui>1?'s':''}`:'');
 
     /* Quand */
@@ -6376,8 +6375,7 @@ function attachEvents(){
         const err=m=>showToast(`${icon('alert',13)} ${m}`);
         const e0=nfErreurs(f)[0]; if(e0){ f.etape=Math.max(0,nfEtapes(f).findIndex(x=>x.k===e0[0])); window.scrollTo(0,0); return err('Il manque : '+e0[1]); }
         if(!f.dem) return err(f.invite?'Indiquez votre prénom et nom':'Choisissez votre nom (demandeur)');
-        if(f.type==='repas'){ if(!String(f.participants||'').trim()) return err('Les participants du repas sont obligatoires'); }
-        else if(!f.pourQui.length) return err('Indiquez pour qui');
+        if(!nfQui(f)) return err(f.type==='repas'?'Les participants du repas sont obligatoires':'Indiquez pour qui');
         else { const q=nfQuiErreur(f); if(q) return err('Il manque : '+q); }
         if(!f.date) return err('Choisissez la date');
         if(f.type!=='hotel'&&!f.heure) return err('Choisissez l’heure');
@@ -6643,7 +6641,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
 // ── Nouvelle version en ligne : bandeau cliquable « Actualiser » (comme Gestion Collaborateurs) ──
 // VERSION_PAGE doit rester identique au CACHE de sw.js : les deux sont changés à chaque mise en ligne.
 (function(){
-    const VERSION_PAGE='commandes-v146'; let affiche=false, dernier=0;
+    const VERSION_PAGE='commandes-v147'; let affiche=false, dernier=0;
     function montrer(){ if(affiche) return; affiche=true;
         const b=document.createElement('button'); b.type='button'; b.id='maj-dispo';
         b.innerHTML='<span style="font-size:16px">🔄</span><span>Nouvelle version de l’appli</span><b style="background:#fff;color:var(--accent,#2c5f85);border-radius:999px;padding:4px 12px">Actualiser</b>';
