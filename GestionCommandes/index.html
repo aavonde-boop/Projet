@@ -2112,7 +2112,26 @@ function nfRecents(type,champ,n=4){
 }
 function nfNuits(f){ if(f.dateFin){ const a=parseDate(f.date), b=parseDate(f.dateFin); if(a&&b) return Math.max(1,Math.round((b-a)/864e5)); } return Math.max(1,parseInt(f.nights)||1); }
 function nfDepart(f){ if(f.dateFin) return f.dateFin; const d=parseDate(f.date); if(!d) return ''; const x=new Date(d); x.setDate(x.getDate()+nfNuits(f)); return isoDay(x); }
-function nfQui(f){ return f.type==='repas'?(f.participants||''):(f.pourQui.includes('__autre__')?[...f.pourQui.filter(v=>v!=='__autre__'),f.pourQuiAutre||'Autre'].join(', '):f.pourQui.join(', ')); }
+function nfQui(f){ if(f.type==='repas') return f.participants||'';
+    const L=[...(f.pourQui||[]).filter(v=>v!=='__autre__'),...((f.pourQui||[]).includes('__autre__')?[String(f.pourQuiAutre||'').trim()]:[]),...(f.autresOui?(f.autres||[]).map(x=>String(x||'').trim()):[])].filter(Boolean);
+    return L.join(', '); }
+// Prénom et nom obligatoires : au moins deux mots
+const nomComplet=s=>String(s||'').trim().split(/\s+/).filter(w=>w.replace(/[^\p{L}]/gu,'').length>=1).length>=2;
+function nfQuiErreur(f){
+    if(f.type==='repas') return '';
+    if((f.pourQui||[]).includes('__autre__')&&!nomComplet(f.pourQuiAutre)) return 'le prénom et le nom de la personne';
+    if(f.autresOui){ const A=(f.autres||[]); if(!A.length||A.some(x=>!nomComplet(x))) return 'le prénom et le nom de chaque autre personne'; }
+    if(f.autresOui==null&&(f.pourQui||[]).length&&!inviteInfo()) return 'la réponse « D’autres personnes ? »';
+    return '';
+}
+/* « D'autres personnes ? » puis une ligne Prénom NOM par personne */
+function nfAutresHtml(f,chip){
+    const A=f.autres&&f.autres.length?f.autres:[''];
+    return `<div style="margin-top:14px;"><div class="nf-lbl" style="font-size:13px;font-weight:600;color:var(--ink);margin-bottom:6px;">D’autres personnes ? *</div>
+        <div class="nf-row">${chip('autres','','non','Non',f.autresOui===false)}${chip('autres','','oui','Oui',f.autresOui===true)}</div>
+        ${f.autresOui?`<div style="display:flex;flex-direction:column;gap:8px;margin-top:10px;">${A.map((x,i)=>`<div style="display:flex;align-items:center;gap:8px;"><span style="width:26px;height:26px;border-radius:50%;background:#eef2ff;color:#1d4ed8;font-weight:700;font-size:12.5px;display:flex;align-items:center;justify-content:center;flex-shrink:0;">${i+1}</span><input data-autre-i="${i}" type="text" class="form-input nf-in" placeholder="Prénom NOM" value="${esc(x||'')}" style="flex:1;">${A.length>1?`<button type="button" data-nf="autredel" data-v="${i}" class="af-ic" title="Retirer">${icon('x',14)}</button>`:''}</div>`).join('')}
+            <button type="button" data-nf="autreadd" class="nf-chip" style="align-self:flex-start;">${icon('plus',13)} Ajouter une personne</button></div>`:''}</div>`;
+}
 function nfSummaryRows(f){
     const d=parseDate(f.date); const dl=d?dateLongue(d):'—';
     const R=[];
@@ -2134,6 +2153,7 @@ function nfErreurs(f){
     if(!f.dem) a('qui',f.invite?'votre prénom et nom':'le demandeur');
     if(f.type==='repas'){ if(!String(f.participants||'').trim()) a('qui','les participants'); }
     else if(!(f.pourQui||[]).length) a('qui','pour qui');
+    else { const q=nfQuiErreur(f); if(q) a('qui',q); }
     if(!f.date) a('quand','la date');
     if(f.type!=='hotel'&&!f.heure) a('quand','l’heure');
     if(f.type==='hotel'){ if(!f.dateFin) a('quand','la date de fin'); else if(f.dateFin<=f.date) a('quand','une date de fin après la date de début'); }
@@ -2186,7 +2206,7 @@ function renderInlineForm(m){
     let qui='';
     if(_iv){ // invité : saisie libre uniquement, aucune proposition de noms
         if(T==='repas') qui=lbl('Participants du repas *')+`<input id="formParticipants" type="text" class="form-input nf-in" value="${esc(f.participants||'')}" placeholder="Prénom NOM, Prénom NOM…">`;
-        else { f.pourQui=['__autre__']; qui=lbl('Pour qui ? *','prénom et nom')+`<input id="pourQuiAutreInput" type="text" class="form-input nf-in" placeholder="Prénom NOM" value="${esc(f.pourQuiAutre||'')}">`; }
+        else { f.pourQui=['__autre__']; qui=lbl('Pour qui ? *','prénom et nom')+`<input id="pourQuiAutreInput" type="text" class="form-input nf-in" placeholder="Prénom NOM" value="${esc(f.pourQuiAutre||'')}">`+nfAutresHtml(f,chip); }
     } else if(T==='repas'){
         const deja=String(f.participants||'').toUpperCase();
         const sugg=settings.directeurs.filter(d=>!deja.includes(String(d).toUpperCase()));
@@ -2194,9 +2214,10 @@ function renderInlineForm(m){
             +(sugg.length?`<div class="nf-row nf-sugg"><span class="nf-hint">Ajouter :</span>${sugg.map(d=>chip('addpart','participants',d,'+ '+esc(d),false,'style="height:30px;font-size:12.5px;"')).join('')}</div>`:'');
     } else {
         qui=lbl('Pour qui ? *','plusieurs choix possibles')+`<div class="nf-row">${settings.directeurs.map(d=>chip('toggle','pourQui',d,(f.pourQui.includes(d)?icon('check',13)+' ':'')+esc(d),f.pourQui.includes(d))).join('')}${chip('toggle','pourQui','__autre__','Autre…',f.pourQui.includes('__autre__'))}</div>`
-            +(f.pourQui.includes('__autre__')?`<input id="pourQuiAutreInput" type="text" class="form-input nf-in" style="margin-top:8px;" placeholder="Préciser le nom…" value="${esc(f.pourQuiAutre||'')}">`:'');
+            +(f.pourQui.includes('__autre__')?`<input id="pourQuiAutreInput" type="text" class="form-input nf-in" style="margin-top:8px;" placeholder="Prénom NOM" value="${esc(f.pourQuiAutre||'')}">`:'')
+            +(f.pourQui.length?nfAutresHtml(f,chip):'');
     }
-    const nQui=T==='repas'?String(f.participants||'').split(',').filter(s=>s.trim()).length:f.pourQui.length;
+    const nQui=T==='repas'?String(f.participants||'').split(',').filter(s=>s.trim()).length:nfQui(f).split(',').filter(s=>s.trim()).length;
     const secQui=sec('users','Pour qui ?',lbl('Demandeur *')+demandeur+`<div style="height:14px"></div>`+qui,nQui?`${nQui} personne${nQui>1?'s':''}`:'');
 
     /* Quand */
@@ -6225,7 +6246,7 @@ function attachEvents(){
     const sb=document.getElementById('formSubmit');
     const _submitForm=async()=>{
         const f=state.form;
-        const pourQuiLabel=f.type==='repas'?(f.participants||''):(f.pourQui.includes('__autre__')?(f.pourQuiAutre||'Autre'):f.pourQui.join(', '));
+        const pourQuiLabel=nfQui(f);
         const descFinal=f.type==='coursier'?`Coursier : ${f.desc||'?'}`:f.type==='taxi'?`Taxi ${(f.de||'?').split(',')[0]} → ${(f.vers||'?').split(',')[0]}`:f.type==='hotel'?(f.presta?`Hôtel ${f.presta}`:'Hôtel'):(f.desc||'Commande repas');
         const code=genCode(f.type), ADM=isAdmin();
         const newItem={id:Date.now(),code,pris:ADM?"OUI":"En attente",demandeur:f.dem,pourQui:pourQuiLabel,date:f.date,dateDepart:f.type==='hotel'?f.dateDepart:'',desc:descFinal,lieu:f.type==='taxi'||f.type==='coursier'?f.de:f.lieu,heure:f.heure,presta:f.presta,prix:0,paie:"",nb:parseInt(f.nb)||1,comment:f.com,type:f.type,depart:f.de,arrivee:f.vers,vol:f.vol||'',tel:f.tel||''};
@@ -6298,6 +6319,7 @@ function attachEvents(){
         if(g('formParticipants')) f.participants=g('formParticipants').value;
         nfSyncNb(f);
         if(g('pourQuiAutreInput')) f.pourQuiAutre=g('pourQuiAutreInput').value;
+        document.querySelectorAll('[data-autre-i]').forEach(i=>{ f.autres=f.autres||[]; f.autres[+i.getAttribute('data-autre-i')]=i.value; });
         if(g('formDate')) f.date=g('formDate').value;
         if(g('formHeure')) f.heure=g('formHeure').value;
         if(g('formLieu')) f.lieu=g('formLieu').value;
@@ -6332,6 +6354,9 @@ function attachEvents(){
             window.scrollTo(0,0); }
         else if(act==='set'){ if(k==='presta') f.hotelAutre=false; f[k]=(f[k]===v&&k!=='date'&&k!=='lieu'&&k!=='de'&&k!=='vers')?'':v; if(k==='date') f.dateAutre=false; if(k==='heure') f.heureAutre=false; if(k==='dem') f.invite=false; if(k==='dem') lsSet('nf_dem',v); }
         else if(act==='toggle'){ const a=f[k]||[]; f[k]=a.includes(v)?a.filter(x=>x!==v):[...a,v]; }
+        else if(act==='autres'){ f.autresOui=v==='oui'; if(f.autresOui&&!(f.autres||[]).length) f.autres=['']; if(f.autresOui) setTimeout(()=>document.querySelector('[data-autre-i="0"]')?.focus(),60); }
+        else if(act==='autreadd'){ f.autres=[...(f.autres||[]),'']; const n=f.autres.length-1; setTimeout(()=>document.querySelector(`[data-autre-i="${n}"]`)?.focus(),60); }
+        else if(act==='autredel'){ f.autres=(f.autres||[]).filter((_,i)=>i!==+v); }
         else if(act==='addpart'){ const cur=String(f.participants||'').trim(); f.participants=cur?cur.replace(/,\s*$/,'')+', '+v:v; }
         else if(act==='nb'){ f.nb=String(Math.max(1,Math.min(500,(parseInt(f.nb)||1)+(+v)))); f.nbTouche=true; }
         else if(act==='nights'){ f.nights=Math.max(1,Math.min(60,nfNuits(f)+(+v))); }
@@ -6353,6 +6378,7 @@ function attachEvents(){
         if(!f.dem) return err(f.invite?'Indiquez votre prénom et nom':'Choisissez votre nom (demandeur)');
         if(f.type==='repas'){ if(!String(f.participants||'').trim()) return err('Les participants du repas sont obligatoires'); }
         else if(!f.pourQui.length) return err('Indiquez pour qui');
+        else { const q=nfQuiErreur(f); if(q) return err('Il manque : '+q); }
         if(!f.date) return err('Choisissez la date');
         if(f.type!=='hotel'&&!f.heure) return err('Choisissez l’heure');
         if(f.type==='repas'){ if(!f.presta) return err('Choisissez le restaurant'); if(!f.lieu) return err('Le lieu de livraison est obligatoire'); }
@@ -6617,7 +6643,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
 // ── Nouvelle version en ligne : bandeau cliquable « Actualiser » (comme Gestion Collaborateurs) ──
 // VERSION_PAGE doit rester identique au CACHE de sw.js : les deux sont changés à chaque mise en ligne.
 (function(){
-    const VERSION_PAGE='commandes-v145'; let affiche=false, dernier=0;
+    const VERSION_PAGE='commandes-v146'; let affiche=false, dernier=0;
     function montrer(){ if(affiche) return; affiche=true;
         const b=document.createElement('button'); b.type='button'; b.id='maj-dispo';
         b.innerHTML='<span style="font-size:16px">🔄</span><span>Nouvelle version de l’appli</span><b style="background:#fff;color:var(--accent,#2c5f85);border-radius:999px;padding:4px 12px">Actualiser</b>';
