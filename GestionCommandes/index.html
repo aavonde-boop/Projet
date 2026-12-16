@@ -2422,7 +2422,6 @@ function renderAdminView(m){
                 </div>
             </div>
             <div style="display:flex;gap:6px;flex-shrink:0;">
-                <button data-admin-tab="notifs" aria-label="Notifications" class="mh-btn ${state.adminTab==='notifs'?'on':''}" style="position:relative;">${icon('bell',20)}${ntCount()?`<span class="nt-badge m">${ntCount()}</span>`:''}</button>
                 <button data-admin-tab="settings" aria-label="Réglages" class="mh-btn ${state.adminTab==='settings'?'on':''}">${icon('sliders',17)}</button>
             </div>
         </div>
@@ -2459,7 +2458,6 @@ function renderAdminView(m){
             <button data-back-home class="btn-sm" title="Ouvrir la page de demande des assistantes">${icon('home',15)} Page de demande</button>
             <div class="crumb">${state.adminTab==='me'||state.adminTab==='me-memo'?'Personnel 🔒':String(state.adminTab).startsWith('me')?'Bâtiment 🔒':['suivi','calendrier','activite','stock'].includes(state.adminTab)?'Commandes':state.adminTab==='parking'?'Site':['stats','analyse'].includes(state.adminTab)?'Analyses':'Administration'} / <b>${state.saisieDirecte?'Saisie directe':TITRES[state.adminTab]||''}</b></div>
             <div style="margin-left:auto;display:flex;gap:8px;align-items:center;">
-                <button data-admin-tab="notifs" class="nt-bell ${state.adminTab==='notifs'?'on':''} ${ntCount()?'has':''}" title="Notifications" aria-label="Notifications">${icon('bell',18)}${ntCount()?`<span class="nt-badge">${ntCount()}</span>`:''}</button>
             </div>
         </header>
 
@@ -2739,13 +2737,7 @@ function outilsHtml(m){
         <span style="min-width:0;"><span style="display:block;font-size:14px;font-weight:600;color:var(--ink);">${l}</span><span style="display:block;font-size:11px;color:#8b93a1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${sub}</span></span></button>`).join('');
 }
 /* Suivi : bandeau « À ne pas oublier » (remplace la page Notifications) */
-function svAlertesHtml(){
-    if(!isAdmin()) return '';
-    if(!state.nvLoaded){ if(!window._nvLoading){ window._nvLoading=true; loadNotifsVues().then(()=>{ window._nvLoading=false; render(); }).catch(()=>{ window._nvLoading=false; }); } return ''; }
-    const L=ntListe(); if(!L.length) return '';
-    return `<div id="svAlertes" class="sv-al"><div class="sv-al-h">${icon('alert',15)} À ne pas oublier <span class="sv-al-n">${L.length}</span><span style="flex:1"></span>${!notifsReady()?`<button class="btn-sm" data-activate-notifs style="padding:5px 10px;">${icon('bell',13)} Alertes sur cet appareil</button>`:''}<button class="btn-sm" data-nt="tout" style="padding:5px 10px;">${icon('check',13)} Tout marquer comme vu</button></div>
-        <div class="sv-al-g">${L.map(n=>`<div class="sv-al-i" style="--t:${n.ton};"><span class="sv-al-ic">${icon(n.ic,15)}</span><div class="sv-al-t" ${n.id||n.nav||n.me?`data-nt="ouvrir" data-k="${n.key}" style="cursor:pointer;"`:''}><b>${esc(n.titre)}</b>${n.detail?`<span>${esc(n.detail)}</span>`:''}</div>${n.id||n.nav||n.me?`<button class="btn-sm" data-nt="ouvrir" data-k="${n.key}" style="padding:5px 10px;">Ouvrir</button>`:''}<button class="sv-al-vu" data-nt="vu" data-k="${n.key}" title="Vu">${icon('check',13)}</button></div>`).join('')}</div></div>`;
-}
+
 function renderSuivi(m){
     const lim=new Date(); lim.setHours(0,0,0,0); lim.setDate(lim.getDate()-14);
     const all=filtreSuivi(state.data), L={nouvelle:[],prise:[],prix:[],fin:[]};
@@ -2787,7 +2779,6 @@ function renderSuivi(m){
     <div class="sv-top"><div><div class="sv-ttl">Suivi des demandes</div><div class="sv-sub">${dateLongue(now)} · ${nAct?`${nAct} action${nAct>1?'s':''} en attente`:'aucune action en attente'}</div></div>
         <div class="sv-tools"><button data-saisie-nouvelle class="btn-primary sv-new">${icon('plus',15)} Saisir une demande</button><input id="adminSearch" type="text" placeholder="🔍 Rechercher…" value="${esc(state.search||'')}" class="sv-srch">
         ${types.map(([k,l])=>`<button data-nav='{"suiviType":"${k}"}' class="sv-chip ${(state.suiviType||'all')===k?'on':''}">${l}</button>`).join('')}</div></div>
-    ${svAlertesHtml()}
     ${m?`<div class="sv-tabs">${SUIVI_CATS.map(([k,l,,c])=>`<button data-nav='{"suiviCat":"${k}"}' class="${cur===k?'on':''}" style="--c:${c}"><b>${L[k].length}</b>${l}</button>`).join('')}</div>${col(SUIVI_CATS.find(x=>x[0]===cur),0)}`
       :`<div class="sv-grid">${SUIVI_CATS.map(col).join('')}</div>`}
     </div>`;
@@ -6661,7 +6652,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
 // ── Nouvelle version en ligne : bandeau cliquable « Actualiser » (comme Gestion Collaborateurs) ──
 // VERSION_PAGE doit rester identique au CACHE de sw.js : les deux sont changés à chaque mise en ligne.
 (function(){
-    const VERSION_PAGE='commandes-v148'; let affiche=false, dernier=0;
+    const VERSION_PAGE='commandes-v149'; let affiche=false, dernier=0;
     function montrer(){ if(affiche) return; affiche=true;
         const b=document.createElement('button'); b.type='button'; b.id='maj-dispo';
         b.innerHTML='<span style="font-size:16px">🔄</span><span>Nouvelle version de l’appli</span><b style="background:#fff;color:var(--accent,#2c5f85);border-radius:999px;padding:4px 12px">Actualiser</b>';
