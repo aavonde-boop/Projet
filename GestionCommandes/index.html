@@ -2904,6 +2904,10 @@ function ficheActions(d){
         const pv=+d.prix>0?d.prix.toLocaleString('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:2}):'';
         const l2=ligne(2,'Prix',pv?`${pv} €${d.paie?' · '+esc(d.paie):''} · demande ${cat==='fin'?'clôturée':'à clôturer après la prestation'}`:'Obligatoire pour clôturer la demande',`<span class="fa-px"><input id="fichePrix" type="text" inputmode="decimal" value="${pv||''}" placeholder="0,00"> €</span>${B('prix','Enregistrer','p')}`,!!pv);
         actions=l1+l2;
+    } else {
+        // Annulée : 0 € par défaut, mais on peut saisir des frais déjà payés
+        const pv=+d.prix>0?(+d.prix).toFixed(2).replace('.',','):'';
+        actions=ligne('€','Frais d’annulation',pv?`${pv} € à payer malgré l’annulation`:'0 € par défaut · saisissez le montant si le prestataire a déjà été payé',`<span class="fa-px"><input id="fichePrix" type="text" inputmode="decimal" value="${pv}" placeholder="0,00"> €</span><button data-suivi-act="prixannul" data-id="${d.id}" class="fa-b p">Enregistrer</button>`,!!pv);
     }
     return actions?`<div class="fa">${actions}</div>`:'';
 }
@@ -3144,6 +3148,9 @@ document.addEventListener('click', async e=>{
     else if(act==='prix'){ const v=parseFloat((document.getElementById('fichePrix')?.value||'').replace(/\s/g,'').replace(',','.').replace('€',''))||0;
         if(v!==(+c.prix||0)){ logAction('Prix',{...c,prix:v},`${$m(c.prix||0)} → ${$m(v)}`); state.data=state.data.map(x=>x.id===c.id?{...x,prix:v}:x); await dbUpdate(c.id,{prix:v}); if(suiviOf(c).prixEst) setSuivi([c.id],()=>({prixEst:null})); }
         showToast('✓ Prix enregistré'); }
+    else if(act==='prixannul'){ const v=parseFloat((document.getElementById('fichePrix')?.value||'').replace(/\s/g,'').replace(',','.').replace('€',''))||0;
+        if(v!==(+c.prix||0)){ logAction('Frais d’annulation',{...c,prix:v},`${$m(c.prix||0)} → ${$m(v)}`); state.data=state.data.map(x=>x.id===c.id?{...x,prix:v}:x); await dbUpdate(c.id,{prix:v}); setSuivi([c.id],()=>({fraisAnnul:v>0?true:null})); }
+        showToast(v>0?'✓ Frais d’annulation enregistrés':'✓ Remis à 0 €'); }
     else if(act==='uncommande') unmarkCommande([c.id]);
     else if(act==='fait') markFait([c.id]);
     else if(act==='unfait') unmarkFait([c.id]);
@@ -3294,12 +3301,12 @@ function renderStats(m){
     const rg=statsRange(period);
     const inRange=(c,r)=>{ if(!r||!r.from) return true; const d=parseDate(c.date); return d && d>=r.from && d<=r.to; };
     const scope=state.data.filter(c=>inRange(c,rg));
-    const valid=scope.filter(c=>c.pris==='OUI');
+    const valid=scope.filter(estDepense);
     const total=valid.reduce((a,c)=>a+(c.prix||0),0);
     const avecPrix=valid.filter(c=>c.prix>0);
     const sansPrix=valid.length-avecPrix.length;
     const annul=scope.filter(c=>c.pris==='Annulé').length;
-    const prevTotal=rg.prev?state.data.filter(c=>c.pris==='OUI'&&inRange(c,rg.prev)).reduce((a,c)=>a+(c.prix||0),0):null;
+    const prevTotal=rg.prev?state.data.filter(c=>estDepense(c)&&inRange(c,rg.prev)).reduce((a,c)=>a+(c.prix||0),0):null;
     const delta=prevTotal?Math.round((total-prevTotal)/prevTotal*100):null;
 
     // Agrégations
@@ -4115,12 +4122,8 @@ document.addEventListener('click',e=>{ const b=e.target.closest('[data-stk]'); i
         state.adminForm={dem,pourQui:[],pourQuiAutre:'',vol:'',date:today(),dateDepart:'',heure:'12h00',lieu:'',de:'',vers:'',presta:p,desc:L.map(i=>i.nom).join(', '),nb:'1',com:'',step:1};
         setState({saisieType:'commande',saisieDirecte:false,fabOpen:false}); }
 });
-async function annuleesAZero(){
-    if(!isAdmin()||state.loadErr) return; const L=(state.data||[]).filter(c=>c.pris==='Annulé'&&+c.prix>0); if(!L.length) return;
-    const ids=L.map(c=>c.id); state.data=state.data.map(c=>ids.includes(c.id)?{...c,prix:0}:c);
-    for(const id of ids){ try{ await dbUpdate(id,{prix:0}); }catch(e){ console.error('Annulée à 0 €',e); } }
-    render();
-}
+
+const estDepense=c=>c.pris==='OUI'||(c.pris==='Annulé'&&+c.prix>0);
 function prixASaisir(){ return (state.data||[]).filter(c=>suiviCat(c)==='prix'&&!recPlusTard(c)); }
 function anomalies(){
     const out=[], now=new Date(), t0=new Date(); t0.setHours(0,0,0,0);
@@ -5249,7 +5252,7 @@ function renderHistorique(m,opt={}){
                             presta:`<td style="padding:6px 12px;max-width:190px;">${c.presta?`<span style="display:inline-flex;align-items:center;gap:8px;max-width:100%;">${prestaLogo(c.presta,22,c.type)}<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#1a1f36;">${esc(c.presta)}</span></span>`:'<span style="color:#c0c6d0;">—</span>'}</td>`,
                             pourQui:`<td style="padding:9px 12px;color:#5a6a85;max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${c.pourQui||'—'}</td>`,
                             statut:`<td style="padding:9px 12px;text-align:center;">${catPill(c)}</td>`,
-                            prix:`<td style="padding:9px 12px;text-align:right;white-space:nowrap;font-weight:600;color:${+c.prix>0?'#1a1f36':'#c0c6d0'};">${c.pris==='Annulé'?'<span style="color:#b91c1c;font-weight:600;">0,00 €</span>':+c.prix>0?$m(+c.prix):(suiviCat(c)==='prix'?'<span style="color:#d97706;font-weight:600;">à saisir</span>':'—')}</td>`,
+                            prix:`<td style="padding:9px 12px;text-align:right;white-space:nowrap;font-weight:600;color:${+c.prix>0?'#1a1f36':'#c0c6d0'};">${c.pris==='Annulé'?(+c.prix>0?`<span style="color:#b91c1c;font-weight:600;" title="Frais d’annulation">${$m(+c.prix)}</span>`:'<span style="color:#b91c1c;font-weight:600;">0,00 €</span>'):+c.prix>0?$m(+c.prix):(suiviCat(c)==='prix'?'<span style="color:#d97706;font-weight:600;">à saisir</span>':'—')}</td>`,
                         };
                         return `<tr data-open-detail='${JSON.stringify(c).replace(/'/g,"&apos;")}' style="border-bottom:1px solid #f1f5f9;cursor:pointer;transition:background 0.15s;${urgent?'background:#fffbeb;border-left:3px solid #f59e0b;':''}" onmouseover="this.style.background='#f8fafc'" onmouseout="this.style.background='${urgent?'#fffbeb':''}'">
                             ${HIST_COLS().map(col=>cellMap[col]||'').join('')}
@@ -5260,7 +5263,7 @@ function renderHistorique(m,opt={}){
                     <tr style="background:#f8fafc;border-top:2px solid #e2e8f0;">
                         <td colspan="${HIST_COLS().length-1}" style="padding:9px 12px;font-weight:700;font-size:13px;color:#1a1f36;">Total</td>
                         <td style="padding:9px 12px;text-align:right;font-weight:800;font-size:15px;color:#16a34a;font-family:monospace;">
-                            ${$ms(allSorted.filter(c=>c.pris==='OUI').reduce((a,b)=>a+(b.prix||0),0))}
+                            ${$ms(allSorted.filter(estDepense).reduce((a,b)=>a+(+b.prix||0),0))}
                         </td>
                     </tr>
                 </tfoot>
@@ -6652,7 +6655,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
 // ── Nouvelle version en ligne : bandeau cliquable « Actualiser » (comme Gestion Collaborateurs) ──
 // VERSION_PAGE doit rester identique au CACHE de sw.js : les deux sont changés à chaque mise en ligne.
 (function(){
-    const VERSION_PAGE='commandes-v149'; let affiche=false, dernier=0;
+    const VERSION_PAGE='commandes-v150'; let affiche=false, dernier=0;
     function montrer(){ if(affiche) return; affiche=true;
         const b=document.createElement('button'); b.type='button'; b.id='maj-dispo';
         b.innerHTML='<span style="font-size:16px">🔄</span><span>Nouvelle version de l’appli</span><b style="background:#fff;color:var(--accent,#2c5f85);border-radius:999px;padding:4px 12px">Actualiser</b>';
@@ -6709,7 +6712,6 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
         if(!state.loadErr){
         setTimeout(()=>genRecurrences(true),1500);
         setTimeout(()=>datesEnIso().catch(e=>console.error('dates',e)),7000);
-        setTimeout(()=>annuleesAZero().catch(e=>console.error('annulées',e)),8000);
         setTimeout(()=>renommerPresta('Kusme Tea','Kusmi Tea').then(()=>renommerPresta('Evergreen','Occidental Paris Levallois')).catch(e=>console.error('renommage',e)),5000);
         setTimeout(()=>purgeAnciennes().then(n=>{ if(n){ showToast(`✓ RGPD : ${n} ancienne(s) demande(s) anonymisée(s)`); } }).catch(e=>console.error('RGPD',e)),6000);
         }
