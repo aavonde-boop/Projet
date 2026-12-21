@@ -567,9 +567,15 @@
         .d4-ls{ flex:1; display:flex; flex-direction:column; gap:6px; } .d4-l{ display:flex; align-items:center; gap:10px; padding:7px 10px; border-radius:8px; background:#f8fafc; cursor:pointer; font-size:13px; } .d4-l:hover{ background:#eef2f7; }
         .d4-h{ color:#6b7280; font-size:12px; white-space:nowrap; min-width:70px; } .d4-t{ flex:1; min-width:0; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .d4-v{ color:#8b93a1; font-size:13px; padding:8px 0; }
         .d4-ft{ align-self:flex-start; background:none; border:none; padding:0; color:var(--c); font:600 13px var(--fb); cursor:pointer; }
-        .mb{ display:flex; justify-content:space-between; align-items:center; gap:14px; height:34px; padding:0 16px; margin:0 0 16px; border-radius:10px; background:linear-gradient(90deg,#eef5fc 0%,#f6f9fc 55%,#fbf7ef 100%); border:1px solid #e3ebf4; font-size:12px; font-weight:300; color:#64748b; letter-spacing:.01em; white-space:nowrap; overflow:hidden; }
-        .mb-g,.mb-d{ display:flex; align-items:center; gap:8px; min-width:0; overflow:hidden; text-overflow:ellipsis; } .mb b{ font-weight:500; color:#334155; } .mb-i{ font-size:14px; } .mb-mm{ color:#94a3b8; padding-left:8px; border-left:1px solid #dbe3ec; }
-        @media(max-width:640px){ .mb-mm{ display:none; } .mb{ font-size:11px; padding:0 10px; } }
+        .mb{ display:flex; align-items:center; gap:18px; min-height:50px; padding:6px 28px; background:linear-gradient(90deg,#13294b 0%,#1d4a84 40%,#2f6fb4 75%,#4a8fd0 100%); color:#e8f1fb; font-size:12px; font-weight:300; letter-spacing:.01em; white-space:nowrap; overflow:hidden; }
+        .mb b{ font-weight:600; color:#fff; } .mb-i{ font-size:16px; line-height:1; }
+        .mb-auj{ flex-shrink:0; display:flex; align-items:center; gap:9px; padding-right:18px; border-right:1px solid rgba(255,255,255,.18); line-height:1.15; } .mb-auj>b{ font-size:20px; font-weight:500; } .mb-auj small{ font-size:11px; opacity:.75; }
+        .mb-sem{ flex:1; display:flex; justify-content:space-around; gap:6px; min-width:0; overflow-x:auto; scrollbar-width:none; } .mb-sem::-webkit-scrollbar{ display:none; }
+        .mb-j{ display:flex; flex-direction:column; align-items:center; gap:2px; padding:3px 12px; border-radius:8px; flex-shrink:0; } .mb-jl{ display:flex; align-items:center; gap:6px; } .mb-j.on{ background:rgba(255,255,255,.14); }
+        .mb-jn{ font-size:10.5px; opacity:.8; text-transform:uppercase; letter-spacing:.05em; } .mb-t{ font-size:11.5px; opacity:.85; } .mb-t b{ font-weight:500; }
+        .mb-fete{ display:flex; align-items:center; gap:7px; padding-left:18px; border-left:1px solid rgba(255,255,255,.25); color:#fff; font-weight:400; flex-shrink:0; }
+        @media(max-width:1250px){ .mb-fete span:last-child{ display:none; } }
+        @media(max-width:760px){ .mb{ padding:6px 14px; gap:12px; } .mb-auj span:last-child{ display:none; } .mb-sem{ justify-content:flex-start; } .mb-j{ padding:3px 8px; } }
         .sv-top{ display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:18px; } .sv-ttl{ font:700 22px var(--ft); letter-spacing:-.01em; } .sv-sub{ font-size:13px; color:#64748b; margin-top:3px; }
         .sv-tools{ display:flex; gap:6px; align-items:center; flex-wrap:wrap; } .sv-srch{ width:220px; font-size:13px; padding:8px 12px; border-radius:9px; border:1px solid #e2e8f0; background:#fff; }
         .sv-chip{ font-size:12.5px; font-weight:600; padding:7px 11px; border-radius:9px; border:1px solid #e2e8f0; background:#fff; color:#475569; cursor:pointer; } .sv-chip.on{ background:#0f172a; border-color:#0f172a; color:#fff; }
@@ -2429,6 +2435,7 @@ function renderAdminView(m){
             </div>
         </div>
     </div>
+    ${state.adminTab==='suivi'&&!state.saisieDirecte?meteoFeteHtml():''}
     <div class="m-page">${main}</div>
     ${state.saisieType?renderSaisieModal():''}
     <div id="bulkBarSlot">${bulkBarHtml()}</div>
@@ -2457,6 +2464,7 @@ function renderAdminView(m){
         </div>
     </aside>
     <div class="shell-main">
+        ${state.adminTab==='suivi'?meteoFeteHtml():''}
         <header class="topbar">
             <button data-back-home class="btn-sm" title="Ouvrir la page de demande des assistantes">${icon('home',15)} Page de demande</button>
             <div class="crumb">${state.adminTab==='me'||state.adminTab==='me-memo'?'Personnel 🔒':String(state.adminTab).startsWith('me')?'Bâtiment 🔒':['suivi','calendrier','activite','stock'].includes(state.adminTab)?'Commandes':state.adminTab==='parking'?'Site':['stats','analyse'].includes(state.adminTab)?'Analyses':'Administration'} / <b>${state.saisieDirecte?'Saisie directe':TITRES[state.adminTab]||''}</b></div>
@@ -2779,7 +2787,6 @@ function renderSuivi(m){
             <div class="sv-t">${Lk.length?`<table><tr><th>Quand</th><th>Demande</th>${thx}</tr>${rows.join('')}</table>`:vide(vides[k])}${fin}</div></div>`; };
     const cur=state.suiviCat&&L[state.suiviCat]?state.suiviCat:(L.nouvelle.length?'nouvelle':L.prix.length?'prix':'prise');
     const html=`<div>
-    ${meteoFeteHtml()}
     <div class="sv-top"><div><div class="sv-ttl">Suivi des demandes</div><div class="sv-sub">${dateLongue(now)} · ${nAct?`${nAct} action${nAct>1?'s':''} en attente`:'aucune action en attente'}</div></div>
         <div class="sv-tools"><button data-saisie-nouvelle class="btn-primary sv-new">${icon('plus',15)} Saisir une demande</button><input id="adminSearch" type="text" placeholder="🔍 Rechercher…" value="${esc(state.search||'')}" class="sv-srch">
         ${types.map(([k,l])=>`<button data-nav='{"suiviType":"${k}"}' class="sv-chip ${(state.suiviType||'all')===k?'on':''}">${l}</button>`).join('')}</div></div>
@@ -3755,15 +3762,20 @@ function prochaineFete(){
 }
 const METEO_CODES=[[0,'☀️','ensoleillé'],[1,'🌤️','plutôt dégagé'],[2,'⛅','partiellement nuageux'],[3,'☁️','couvert'],[48,'🌫️','brouillard'],[57,'🌦️','bruine'],[67,'🌧️','pluie'],[77,'🌨️','neige'],[82,'🌧️','averses'],[86,'🌨️','averses de neige'],[99,'⛈️','orage']];
 function meteoCharger(){ const M=window._meteo; if(M&&(M.encours||Date.now()-M.t<30*60e3)) return; window._meteo={...(M||{}),encours:true,t:Date.now()};
-    fetch('https://api.open-meteo.com/v1/forecast?latitude=48.8566&longitude=2.3522&current=temperature_2m,weather_code&daily=temperature_2m_min,temperature_2m_max&timezone=Europe%2FParis&forecast_days=1')
-        .then(r=>r.ok?r.json():Promise.reject(r.status)).then(j=>{ window._meteo={t:Date.now(),temp:Math.round(j.current.temperature_2m),code:j.current.weather_code,min:Math.round(j.daily.temperature_2m_min[0]),max:Math.round(j.daily.temperature_2m_max[0])};
+    fetch('https://api.open-meteo.com/v1/forecast?latitude=48.8566&longitude=2.3522&current=temperature_2m,weather_code&daily=weather_code,temperature_2m_min,temperature_2m_max&timezone=Europe%2FParis&forecast_days=7')
+        .then(r=>r.ok?r.json():Promise.reject(r.status)).then(j=>{ const D=j.daily||{};
+            window._meteo={t:Date.now(),temp:Math.round(j.current.temperature_2m),code:j.current.weather_code,
+                jours:(D.time||[]).map((d,i)=>({d,code:D.weather_code[i],min:Math.round(D.temperature_2m_min[i]),max:Math.round(D.temperature_2m_max[i])}))};
             const el=document.getElementById('svMeteo'); if(el) el.outerHTML=meteoFeteHtml(); })
         .catch(()=>{ window._meteo={t:Date.now(),err:true}; }); }
+function meteoCode(code){ return METEO_CODES.find(x=>code<=x[0])||METEO_CODES[METEO_CODES.length-1]; }
 function meteoFeteHtml(){ meteoCharger(); const M=window._meteo||{};
-    let met='<span class="mb-i">🌡️</span><span>Paris</span>'; if(M.temp!=null){ const c=METEO_CODES.find(x=>M.code<=x[0])||METEO_CODES[METEO_CODES.length-1];
-        met=`<span class="mb-i">${c[1]}</span><b>${M.temp}°</b><span>Paris · ${c[2]}</span><span class="mb-mm">↓ ${M.min}°&nbsp;&nbsp;↑ ${M.max}°</span>`; }
-    const f=prochaineFete(), i=f.indexOf(' ');
-    return `<div id="svMeteo" class="mb"><div class="mb-g">${met}</div><div class="mb-d">${f.slice(i+1)}<span class="mb-i">${f.slice(0,i)}</span></div></div>`; }
+    const JC=['Dim','Lun','Mar','Mer','Jeu','Ven','Sam'];
+    const auj=M.temp!=null?(()=>{ const c=meteoCode(M.code); return `<div class="mb-auj"><span class="mb-i">${c[1]}</span><b>${M.temp}°</b><span>Paris<br><small>${c[2]}</small></span></div>`; })():'<div class="mb-auj"><span>Météo de Paris…</span></div>';
+    const jours=(M.jours||[]).map((j,i)=>{ const d=new Date(j.d+'T12:00'), c=meteoCode(j.code);
+        return `<div class="mb-j${i===0?' on':''}" title="${c[2]}"><span class="mb-jn">${i===0?'Aujourd’hui':JC[d.getDay()]+' '+d.getDate()}</span><span class="mb-jl"><span class="mb-i">${c[1]}</span><span class="mb-t"><b>${j.max}°</b> ${j.min}°</span></span></div>`; }).join('');
+    const f=prochaineFete(), k=f.indexOf(' ');
+    return `<div id="svMeteo" class="mb">${auj}<div class="mb-sem">${jours}</div><div class="mb-fete"><span class="mb-i">${f.slice(0,k)}</span><span>${f.slice(k+1)}</span></div></div>`; }
 /* ══ DEMANDES RÉCURRENTES : créées automatiquement chaque jour ouvré, refusables une par une ══ */
 const REC_HORIZON=7; // jours à l'avance
 function ferieFR(d){ const y=d.getFullYear(), k=`${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
@@ -6686,7 +6698,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
 // ── Nouvelle version en ligne : bandeau cliquable « Actualiser » (comme Gestion Collaborateurs) ──
 // VERSION_PAGE doit rester identique au CACHE de sw.js : les deux sont changés à chaque mise en ligne.
 (function(){
-    const VERSION_PAGE='commandes-v152'; let affiche=false, dernier=0;
+    const VERSION_PAGE='commandes-v153'; let affiche=false, dernier=0;
     function montrer(){ if(affiche) return; affiche=true;
         const b=document.createElement('button'); b.type='button'; b.id='maj-dispo';
         b.innerHTML='<span style="font-size:16px">🔄</span><span>Nouvelle version de l’appli</span><b style="background:#fff;color:var(--accent,#2c5f85);border-radius:999px;padding:4px 12px">Actualiser</b>';
