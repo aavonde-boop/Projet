@@ -567,6 +567,9 @@
         .d4-ls{ flex:1; display:flex; flex-direction:column; gap:6px; } .d4-l{ display:flex; align-items:center; gap:10px; padding:7px 10px; border-radius:8px; background:#f8fafc; cursor:pointer; font-size:13px; } .d4-l:hover{ background:#eef2f7; }
         .d4-h{ color:#6b7280; font-size:12px; white-space:nowrap; min-width:70px; } .d4-t{ flex:1; min-width:0; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .d4-v{ color:#8b93a1; font-size:13px; padding:8px 0; }
         .d4-ft{ align-self:flex-start; background:none; border:none; padding:0; color:var(--c); font:600 13px var(--fb); cursor:pointer; }
+        .mb{ display:flex; justify-content:space-between; align-items:center; gap:14px; height:34px; padding:0 16px; margin:0 0 16px; border-radius:10px; background:linear-gradient(90deg,#eef5fc 0%,#f6f9fc 55%,#fbf7ef 100%); border:1px solid #e3ebf4; font-size:12px; font-weight:300; color:#64748b; letter-spacing:.01em; white-space:nowrap; overflow:hidden; }
+        .mb-g,.mb-d{ display:flex; align-items:center; gap:8px; min-width:0; overflow:hidden; text-overflow:ellipsis; } .mb b{ font-weight:500; color:#334155; } .mb-i{ font-size:14px; } .mb-mm{ color:#94a3b8; padding-left:8px; border-left:1px solid #dbe3ec; }
+        @media(max-width:640px){ .mb-mm{ display:none; } .mb{ font-size:11px; padding:0 10px; } }
         .sv-top{ display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:18px; } .sv-ttl{ font:700 22px var(--ft); letter-spacing:-.01em; } .sv-sub{ font-size:13px; color:#64748b; margin-top:3px; }
         .sv-tools{ display:flex; gap:6px; align-items:center; flex-wrap:wrap; } .sv-srch{ width:220px; font-size:13px; padding:8px 12px; border-radius:9px; border:1px solid #e2e8f0; background:#fff; }
         .sv-chip{ font-size:12.5px; font-weight:600; padding:7px 11px; border-radius:9px; border:1px solid #e2e8f0; background:#fff; color:#475569; cursor:pointer; } .sv-chip.on{ background:#0f172a; border-color:#0f172a; color:#fff; }
@@ -2776,7 +2779,8 @@ function renderSuivi(m){
             <div class="sv-t">${Lk.length?`<table><tr><th>Quand</th><th>Demande</th>${thx}</tr>${rows.join('')}</table>`:vide(vides[k])}${fin}</div></div>`; };
     const cur=state.suiviCat&&L[state.suiviCat]?state.suiviCat:(L.nouvelle.length?'nouvelle':L.prix.length?'prix':'prise');
     const html=`<div>
-    <div class="sv-top"><div><div class="sv-ttl">Suivi des demandes</div><div class="sv-sub">${dateLongue(now)} · ${nAct?`${nAct} action${nAct>1?'s':''} en attente`:'aucune action en attente'}</div>${meteoFeteHtml()}</div>
+    ${meteoFeteHtml()}
+    <div class="sv-top"><div><div class="sv-ttl">Suivi des demandes</div><div class="sv-sub">${dateLongue(now)} · ${nAct?`${nAct} action${nAct>1?'s':''} en attente`:'aucune action en attente'}</div></div>
         <div class="sv-tools"><button data-saisie-nouvelle class="btn-primary sv-new">${icon('plus',15)} Saisir une demande</button><input id="adminSearch" type="text" placeholder="🔍 Rechercher…" value="${esc(state.search||'')}" class="sv-srch">
         ${types.map(([k,l])=>`<button data-nav='{"suiviType":"${k}"}' class="sv-chip ${(state.suiviType||'all')===k?'on':''}">${l}</button>`).join('')}</div></div>
     ${m?`<div class="sv-tabs">${SUIVI_CATS.map(([k,l,,c])=>`<button data-nav='{"suiviCat":"${k}"}' class="${cur===k?'on':''}" style="--c:${c}"><b>${L[k].length}</b>${l}</button>`).join('')}</div>${col(SUIVI_CATS.find(x=>x[0]===cur),0)}`
@@ -3756,8 +3760,10 @@ function meteoCharger(){ const M=window._meteo; if(M&&(M.encours||Date.now()-M.t
             const el=document.getElementById('svMeteo'); if(el) el.outerHTML=meteoFeteHtml(); })
         .catch(()=>{ window._meteo={t:Date.now(),err:true}; }); }
 function meteoFeteHtml(){ meteoCharger(); const M=window._meteo||{};
-    let met=''; if(M.temp!=null){ const c=METEO_CODES.find(x=>M.code<=x[0])||METEO_CODES[METEO_CODES.length-1]; met=`${c[1]} ${M.temp}° à Paris, ${c[2]} <span style="opacity:.75">(${M.min}° / ${M.max}°)</span> · `; }
-    return `<div id="svMeteo" style="font-size:11.5px;font-weight:300;color:#94a3b8;margin-top:4px;letter-spacing:.01em;">${met}${prochaineFete()}</div>`; }
+    let met='<span class="mb-i">🌡️</span><span>Paris</span>'; if(M.temp!=null){ const c=METEO_CODES.find(x=>M.code<=x[0])||METEO_CODES[METEO_CODES.length-1];
+        met=`<span class="mb-i">${c[1]}</span><b>${M.temp}°</b><span>Paris · ${c[2]}</span><span class="mb-mm">↓ ${M.min}°&nbsp;&nbsp;↑ ${M.max}°</span>`; }
+    const f=prochaineFete(), i=f.indexOf(' ');
+    return `<div id="svMeteo" class="mb"><div class="mb-g">${met}</div><div class="mb-d">${f.slice(i+1)}<span class="mb-i">${f.slice(0,i)}</span></div></div>`; }
 /* ══ DEMANDES RÉCURRENTES : créées automatiquement chaque jour ouvré, refusables une par une ══ */
 const REC_HORIZON=7; // jours à l'avance
 function ferieFR(d){ const y=d.getFullYear(), k=`${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
@@ -6680,7 +6686,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
 // ── Nouvelle version en ligne : bandeau cliquable « Actualiser » (comme Gestion Collaborateurs) ──
 // VERSION_PAGE doit rester identique au CACHE de sw.js : les deux sont changés à chaque mise en ligne.
 (function(){
-    const VERSION_PAGE='commandes-v151'; let affiche=false, dernier=0;
+    const VERSION_PAGE='commandes-v152'; let affiche=false, dernier=0;
     function montrer(){ if(affiche) return; affiche=true;
         const b=document.createElement('button'); b.type='button'; b.id='maj-dispo';
         b.innerHTML='<span style="font-size:16px">🔄</span><span>Nouvelle version de l’appli</span><b style="background:#fff;color:var(--accent,#2c5f85);border-radius:999px;padding:4px 12px">Actualiser</b>';
