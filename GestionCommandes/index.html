@@ -571,7 +571,13 @@
         .mb b{ font-weight:600; color:#fff; } .mb-i{ font-size:16px; line-height:1; }
         .mb-auj{ flex-shrink:0; display:flex; align-items:center; gap:9px; padding-right:18px; border-right:1px solid rgba(255,255,255,.18); line-height:1.15; } .mb-auj>b{ font-size:20px; font-weight:500; } .mb-auj small{ font-size:11px; opacity:.75; }
         .mb-dem{ flex-shrink:0; }
-        .mb-trafic{ flex-shrink:0; padding:6px 12px; border-radius:999px; background:rgba(255,255,255,.16); border:1px solid rgba(255,255,255,.28); color:#fff; font-weight:500; font-size:12px; text-decoration:none; } .mb-trafic:hover{ background:rgba(255,255,255,.28); }
+        .tr-ov{ position:fixed; inset:0; z-index:2000; background:rgba(15,27,45,.55); display:flex; align-items:center; justify-content:center; padding:24px; }
+        .tr-box{ width:min(1100px,100%); height:min(760px,100%); background:#fff; border-radius:14px; overflow:hidden; display:flex; flex-direction:column; box-shadow:0 24px 60px rgba(0,0,0,.35); }
+        .tr-hd{ display:flex; align-items:center; gap:10px; padding:10px 14px; background:linear-gradient(90deg,#13294b,#2f6fb4); color:#fff; font-size:14px; font-weight:600; }
+        .tr-hd small{ font-weight:300; opacity:.8; font-size:12px; } .tr-x{ margin-left:auto; background:rgba(255,255,255,.15); border:0; color:#fff; width:30px; height:30px; border-radius:8px; font-size:16px; cursor:pointer; }
+        .tr-box iframe{ flex:1; width:100%; border:0; }
+        @media(max-width:640px){ .tr-ov{ padding:0; } .tr-box{ border-radius:0; height:100%; } }
+        .mb-trafic{ cursor:pointer; flex-shrink:0; padding:6px 12px; border-radius:999px; background:rgba(255,255,255,.16); border:1px solid rgba(255,255,255,.28); color:#fff; font-weight:500; font-size:12px; text-decoration:none; } .mb-trafic:hover{ background:rgba(255,255,255,.28); }
         .mb-alerte{ flex-shrink:0; padding:5px 11px; border-radius:999px; background:#fde68a; color:#78350f; font-weight:500; font-size:11.5px; } .mb-alerte.ok{ background:rgba(255,255,255,.12); color:#e8f1fb; font-weight:300; }
         .mb-pp{ font-size:9.5px; color:#bfdbfe; line-height:1; } .mb-sem{ flex:1; display:flex; justify-content:space-around; gap:6px; min-width:0; overflow-x:auto; scrollbar-width:none; } .mb-sem::-webkit-scrollbar{ display:none; }
         .mb-j{ display:flex; flex-direction:column; align-items:center; gap:2px; padding:3px 12px; border-radius:8px; flex-shrink:0; } .mb-jl{ display:flex; align-items:center; gap:6px; } .mb-j.on{ background:rgba(255,255,255,.14); }
@@ -3780,6 +3786,14 @@ function meteoCharger(){ const M=window._meteo; if(M&&(M.encours||Date.now()-M.t
             const el=document.getElementById('svMeteo'); if(el) el.outerHTML=meteoFeteHtml(); })
         .catch(()=>{ window._meteo={t:Date.now(),err:true}; }); }
 function meteoCode(code){ return METEO_CODES.find(x=>code<=x[0])||METEO_CODES[METEO_CODES.length-1]; }
+function ouvrirTrafic(){ if(document.getElementById('trOv')) return;
+    const ov=document.createElement('div'); ov.id='trOv'; ov.className='tr-ov';
+    ov.innerHTML=`<div class="tr-box"><div class="tr-hd">🚗 Trafic en temps réel <small>Paris et Île-de-France · carte Waze</small><button class="tr-x" data-trafic-x title="Fermer">✕</button></div><iframe src="https://embed.waze.com/fr/iframe?zoom=12&lat=48.8566&lon=2.3522" title="Trafic en temps réel" loading="lazy" allow="geolocation"></iframe></div>`;
+    document.body.appendChild(ov); }
+if(!window._trEcoute){ window._trEcoute=true;
+    document.addEventListener('click',e=>{ if(e.target.closest('[data-trafic]')){ e.preventDefault(); ouvrirTrafic(); return; }
+        const ov=document.getElementById('trOv'); if(ov&&(e.target===ov||e.target.closest('[data-trafic-x]'))) ov.remove(); });
+    document.addEventListener('keydown',e=>{ if(e.key==='Escape') document.getElementById('trOv')?.remove(); }); }
 function meteoFeteHtml(){ meteoCharger(); const M=window._meteo||{};
     const auj=M.temp!=null?(()=>{ const c=meteoCode(M.code); return `<div class="mb-auj"><span class="mb-i">${c[1]}</span><b>${M.temp}°C</b><span>Paris<br><small>${c[2]}</small></span></div>`; })():'<div class="mb-auj"><span>Météo de Paris…</span></div>';
     // Heures restantes d’aujourd’hui (toutes les heures, ou toutes les 2 h s’il en reste beaucoup), puis demain
@@ -3798,7 +3812,7 @@ function meteoFeteHtml(){ meteoCharger(); const M=window._meteo||{};
     const jours=heures||'<div class="mb-j"><span class="mb-jn">Ce soir</span><span class="mb-t">fin de journée</span></div>';
     const f=prochaineFete(), k=f.indexOf(' '), st=saintDuJour();
     const sol=M.lever?`<div class="mb-sol"><span>🌅 ${M.lever}</span><span>🌇 ${M.coucher}</span></div>`:'';
-    return `<div id="svMeteo" class="mb">${auj}${pluie}<div class="mb-sem">${jours}</div>${demain}${sol}<a class="mb-trafic" href="https://www.sytadin.fr/" target="_blank" rel="noopener" title="Trafic routier en temps réel en Île-de-France (Sytadin)">🚗 Trafic</a><div class="mb-fete"><span class="mb-st">${/^(St|Ste|Sts|Stes)\s/.test(st)?'Bonne fête aux '+esc(st.replace(/^(St|Ste|Sts|Stes)\s+/,'').split(/[\s-]/)[0]):esc(st)}</span><span><span class="mb-i">${f.slice(0,k)}</span> ${f.slice(k+1)}</span></div></div>`; }
+    return `<div id="svMeteo" class="mb">${auj}${pluie}<div class="mb-sem">${jours}</div>${demain}${sol}<button type="button" class="mb-trafic" data-trafic title="Trafic routier en temps réel autour de Paris">🚗 Trafic</button><div class="mb-fete"><span class="mb-st">${/^(St|Ste|Sts|Stes)\s/.test(st)?'Bonne fête aux '+esc(st.replace(/^(St|Ste|Sts|Stes)\s+/,'').split(/[\s-]/)[0]):esc(st)}</span><span><span class="mb-i">${f.slice(0,k)}</span> ${f.slice(k+1)}</span></div></div>`; }
 /* ══ DEMANDES RÉCURRENTES : créées automatiquement chaque jour ouvré, refusables une par une ══ */
 const REC_HORIZON=7; // jours à l'avance
 function ferieFR(d){ const y=d.getFullYear(), k=`${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
@@ -6721,7 +6735,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
 // ── Nouvelle version en ligne : bandeau cliquable « Actualiser » (comme Gestion Collaborateurs) ──
 // VERSION_PAGE doit rester identique au CACHE de sw.js : les deux sont changés à chaque mise en ligne.
 (function(){
-    const VERSION_PAGE='commandes-v156'; let affiche=false, dernier=0;
+    const VERSION_PAGE='commandes-v157'; let affiche=false, dernier=0;
     function montrer(){ if(affiche) return; affiche=true;
         const b=document.createElement('button'); b.type='button'; b.id='maj-dispo';
         b.innerHTML='<span style="font-size:16px">🔄</span><span>Nouvelle version de l’appli</span><b style="background:#fff;color:var(--accent,#2c5f85);border-radius:999px;padding:4px 12px">Actualiser</b>';
