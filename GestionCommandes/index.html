@@ -570,7 +570,7 @@
         .mb{ display:flex; align-items:center; gap:18px; min-height:50px; padding:6px 28px; background:linear-gradient(90deg,#13294b 0%,#1d4a84 40%,#2f6fb4 75%,#4a8fd0 100%); color:#e8f1fb; font-size:12px; font-weight:300; letter-spacing:.01em; white-space:nowrap; overflow:hidden; }
         .mb b{ font-weight:600; color:#fff; } .mb-i{ font-size:16px; line-height:1; }
         .mb-auj{ flex-shrink:0; display:flex; align-items:center; gap:9px; padding-right:18px; border-right:1px solid rgba(255,255,255,.18); line-height:1.15; } .mb-auj>b{ font-size:20px; font-weight:500; } .mb-auj small{ font-size:11px; opacity:.75; }
-        .mb-sem{ flex:1; display:flex; justify-content:space-around; gap:6px; min-width:0; overflow-x:auto; scrollbar-width:none; } .mb-sem::-webkit-scrollbar{ display:none; }
+        .mb-dem{ margin-left:auto; } .mb-sem{ flex:1; display:flex; justify-content:space-around; gap:6px; min-width:0; overflow-x:auto; scrollbar-width:none; } .mb-sem::-webkit-scrollbar{ display:none; }
         .mb-j{ display:flex; flex-direction:column; align-items:center; gap:2px; padding:3px 12px; border-radius:8px; flex-shrink:0; } .mb-jl{ display:flex; align-items:center; gap:6px; } .mb-j.on{ background:rgba(255,255,255,.14); }
         .mb-jn{ font-size:10.5px; opacity:.8; text-transform:uppercase; letter-spacing:.05em; } .mb-t{ font-size:11.5px; opacity:.85; } .mb-t b{ font-weight:500; }
         .mb-sol{ flex-shrink:0; display:flex; flex-direction:column; gap:2px; padding-left:16px; border-left:1px solid rgba(255,255,255,.18); font-size:11px; line-height:1.25; }
@@ -3768,19 +3768,27 @@ const SAINTS="Jour de l'An|St Basile|Ste Geneviève|St Odilon|St Edouard|St Mél
 function saintDuJour(d=new Date()){ const a=new Date(2024,d.getMonth(),d.getDate()); return SAINTS[Math.round((a-new Date(2024,0,1))/864e5)]||''; }
 const METEO_CODES=[[0,'☀️','ensoleillé'],[1,'🌤️','plutôt dégagé'],[2,'⛅','partiellement nuageux'],[3,'☁️','couvert'],[48,'🌫️','brouillard'],[57,'🌦️','bruine'],[67,'🌧️','pluie'],[77,'🌨️','neige'],[82,'🌧️','averses'],[86,'🌨️','averses de neige'],[99,'⛈️','orage']];
 function meteoCharger(){ const M=window._meteo; if(M&&(M.encours||Date.now()-M.t<30*60e3)) return; window._meteo={...(M||{}),encours:true,t:Date.now()};
-    fetch('https://api.open-meteo.com/v1/forecast?latitude=48.8566&longitude=2.3522&current=temperature_2m,weather_code&daily=weather_code,temperature_2m_min,temperature_2m_max,sunrise,sunset&timezone=Europe%2FParis&forecast_days=7')
+    fetch('https://api.open-meteo.com/v1/forecast?latitude=48.8566&longitude=2.3522&current=temperature_2m,weather_code&hourly=temperature_2m,weather_code,is_day&daily=weather_code,temperature_2m_min,temperature_2m_max,sunrise,sunset&timezone=Europe%2FParis&forecast_days=2')
         .then(r=>r.ok?r.json():Promise.reject(r.status)).then(j=>{ const D=j.daily||{};
             const hh=s=>s?String(s).slice(11,16).replace(':','h'):'';
             window._meteo={t:Date.now(),temp:Math.round(j.current.temperature_2m),code:j.current.weather_code,lever:hh((D.sunrise||[])[0]),coucher:hh((D.sunset||[])[0]),
-                jours:(D.time||[]).map((d,i)=>({d,code:D.weather_code[i],min:Math.round(D.temperature_2m_min[i]),max:Math.round(D.temperature_2m_max[i])}))};
+                jours:(D.time||[]).map((d,i)=>({d,code:D.weather_code[i],min:Math.round(D.temperature_2m_min[i]),max:Math.round(D.temperature_2m_max[i])})),
+                heures:((j.hourly||{}).time||[]).map((h,i)=>({h,temp:Math.round(j.hourly.temperature_2m[i]),code:j.hourly.weather_code[i],jour:j.hourly.is_day?j.hourly.is_day[i]:1}))};
             const el=document.getElementById('svMeteo'); if(el) el.outerHTML=meteoFeteHtml(); })
         .catch(()=>{ window._meteo={t:Date.now(),err:true}; }); }
 function meteoCode(code){ return METEO_CODES.find(x=>code<=x[0])||METEO_CODES[METEO_CODES.length-1]; }
 function meteoFeteHtml(){ meteoCharger(); const M=window._meteo||{};
-    const JC=['Dim','Lun','Mar','Mer','Jeu','Ven','Sam'];
+    const nuit=c=>c[0]<=1?['🌙']:c[0]===2?['☁️']:c;
     const auj=M.temp!=null?(()=>{ const c=meteoCode(M.code); return `<div class="mb-auj"><span class="mb-i">${c[1]}</span><b>${M.temp}°</b><span>Paris<br><small>${c[2]}</small></span></div>`; })():'<div class="mb-auj"><span>Météo de Paris…</span></div>';
-    const jours=(M.jours||[]).map((j,i)=>{ const d=new Date(j.d+'T12:00'), c=meteoCode(j.code);
-        return `<div class="mb-j${i===0?' on':''}" title="${c[2]}"><span class="mb-jn">${i===0?'Aujourd’hui':JC[d.getDay()]+' '+d.getDate()}</span><span class="mb-jl"><span class="mb-i">${c[1]}</span><span class="mb-t"><b>${j.max}°</b> ${j.min}°</span></span></div>`; }).join('');
+    // Heures restantes d’aujourd’hui (toutes les heures, ou toutes les 2 h s’il en reste beaucoup), puis demain
+    const now=new Date(), auj0=isoDay(now), hNow=now.getHours();
+    let H=(M.heures||[]).filter(x=>x.h.slice(0,10)===auj0&&+x.h.slice(11,13)>hNow);
+    if(H.length>9) H=H.filter((x,i)=>i%2===0);
+    const heures=H.map(x=>{ const c=meteoCode(x.code), ic=x.jour?c[1]:nuit(c)[0];
+        return `<div class="mb-j" title="${c[2]}"><span class="mb-jn">${+x.h.slice(11,13)}h</span><span class="mb-jl"><span class="mb-i">${ic}</span><span class="mb-t"><b>${x.temp}°</b></span></span></div>`; }).join('');
+    const dm=(M.jours||[])[1]; const demain=dm?(()=>{ const c=meteoCode(dm.code);
+        return `<div class="mb-j on mb-dem" title="${c[2]}"><span class="mb-jn">Demain</span><span class="mb-jl"><span class="mb-i">${c[1]}</span><span class="mb-t"><b>${dm.max}°</b> ${dm.min}°</span></span></div>`; })():'';
+    const jours=(heures||'<div class="mb-j"><span class="mb-jn">Ce soir</span><span class="mb-t">fin de journée</span></div>')+demain;
     const f=prochaineFete(), k=f.indexOf(' '), st=saintDuJour();
     const sol=M.lever?`<div class="mb-sol"><span>🌅 ${M.lever}</span><span>🌇 ${M.coucher}</span></div>`:'';
     return `<div id="svMeteo" class="mb">${auj}<div class="mb-sem">${jours}</div>${sol}<div class="mb-fete"><span class="mb-st">${/^(St|Ste|Sts|Stes)\s/.test(st)?'Bonne fête aux '+esc(st.replace(/^(St|Ste|Sts|Stes)\s+/,'').split(/[\s-]/)[0]):esc(st)}</span><span><span class="mb-i">${f.slice(0,k)}</span> ${f.slice(k+1)}</span></div></div>`; }
@@ -6706,7 +6714,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
 // ── Nouvelle version en ligne : bandeau cliquable « Actualiser » (comme Gestion Collaborateurs) ──
 // VERSION_PAGE doit rester identique au CACHE de sw.js : les deux sont changés à chaque mise en ligne.
 (function(){
-    const VERSION_PAGE='commandes-v154'; let affiche=false, dernier=0;
+    const VERSION_PAGE='commandes-v155'; let affiche=false, dernier=0;
     function montrer(){ if(affiche) return; affiche=true;
         const b=document.createElement('button'); b.type='button'; b.id='maj-dispo';
         b.innerHTML='<span style="font-size:16px">🔄</span><span>Nouvelle version de l’appli</span><b style="background:#fff;color:var(--accent,#2c5f85);border-radius:999px;padding:4px 12px">Actualiser</b>';
