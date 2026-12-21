@@ -2776,7 +2776,7 @@ function renderSuivi(m){
             <div class="sv-t">${Lk.length?`<table><tr><th>Quand</th><th>Demande</th>${thx}</tr>${rows.join('')}</table>`:vide(vides[k])}${fin}</div></div>`; };
     const cur=state.suiviCat&&L[state.suiviCat]?state.suiviCat:(L.nouvelle.length?'nouvelle':L.prix.length?'prix':'prise');
     const html=`<div>
-    <div class="sv-top"><div><div class="sv-ttl">Suivi des demandes</div><div class="sv-sub">${dateLongue(now)} · ${nAct?`${nAct} action${nAct>1?'s':''} en attente`:'aucune action en attente'}</div></div>
+    <div class="sv-top"><div><div class="sv-ttl">Suivi des demandes</div><div class="sv-sub">${dateLongue(now)} · ${nAct?`${nAct} action${nAct>1?'s':''} en attente`:'aucune action en attente'}</div>${meteoFeteHtml()}</div>
         <div class="sv-tools"><button data-saisie-nouvelle class="btn-primary sv-new">${icon('plus',15)} Saisir une demande</button><input id="adminSearch" type="text" placeholder="🔍 Rechercher…" value="${esc(state.search||'')}" class="sv-srch">
         ${types.map(([k,l])=>`<button data-nav='{"suiviType":"${k}"}' class="sv-chip ${(state.suiviType||'all')===k?'on':''}">${l}</button>`).join('')}</div></div>
     ${m?`<div class="sv-tabs">${SUIVI_CATS.map(([k,l,,c])=>`<button data-nav='{"suiviCat":"${k}"}' class="${cur===k?'on':''}" style="--c:${c}"><b>${L[k].length}</b>${l}</button>`).join('')}</div>${col(SUIVI_CATS.find(x=>x[0]===cur),0)}`
@@ -3733,6 +3733,31 @@ document.addEventListener('click',e=>{
         if(n.nav){ setState(n.nav); return; }
         const c=(state.data||[]).find(x=>String(x.id)===String(n.id)); if(c) setState({detail:c}); else showToast('Demande introuvable (supprimée ?)'); }
 });
+/* ══ Météo (Paris, Open-Meteo, sans clé) + prochaine fête : ligne discrète en haut du Suivi ══ */
+function prochaineFete(){
+    const auj=new Date(); auj.setHours(0,0,0,0);
+    const liste=y=>{ const a=y%19,b=Math.floor(y/100),c=y%100,dd=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-dd-g+15)%30,i=Math.floor(c/4),kk=c%4,l=(32+2*e+2*i-h-kk)%7,m=Math.floor((a+11*h+22*l)/451),mo=Math.floor((h+l-7*m+114)/31),da=((h+l-7*m+114)%31)+1;
+        const P=new Date(y,mo-1,da), pl=n=>{ const x=new Date(P); x.setDate(x.getDate()+n); return x; }, D=(mm,j)=>new Date(y,mm-1,j);
+        const dimDernierMai=(()=>{ const x=D(5,31); x.setDate(31-x.getDay()); return x; })(), pent=pl(49);
+        const meres=isoDay(dimDernierMai)===isoDay(pent)?pl(56):dimDernierMai;
+        const peres=(()=>{ const x=D(6,1); x.setDate(1+(7-x.getDay())%7+14); return x; })();
+        return [[D(1,1),'🎉','Jour de l’an'],[D(1,6),'👑','Épiphanie'],[D(2,2),'🥞','Chandeleur'],[D(2,14),'💝','Saint-Valentin'],[P,'🐣','Pâques'],[pl(1),'🐣','Lundi de Pâques'],
+            [D(5,1),'🌼','Fête du Travail'],[D(5,8),'🇫🇷','Victoire 1945'],[pl(39),'⛪','Ascension'],[meres,'💐','Fête des mères'],[pent,'⛪','Pentecôte'],[pl(50),'⛪','Lundi de Pentecôte'],
+            [peres,'👔','Fête des pères'],[D(6,21),'🎶','Fête de la musique'],[D(7,14),'🎆','Fête nationale'],[D(8,15),'⛪','Assomption'],[D(10,31),'🎃','Halloween'],
+            [D(11,1),'🕯️','Toussaint'],[D(11,11),'🇫🇷','Armistice'],[D(12,24),'🎄','Réveillon de Noël'],[D(12,25),'🎄','Noël'],[D(12,31),'🥂','Saint-Sylvestre']]; };
+    const L=[...liste(auj.getFullYear()),...liste(auj.getFullYear()+1)].filter(x=>x[0]>=auj).sort((a,b)=>a[0]-b[0]);
+    const [d,e,n]=L[0], j=Math.round((d-auj)/864e5);
+    return `${e} ${n} ${j===0?'aujourd’hui':j===1?'demain':`dans ${j} jours`}`;
+}
+const METEO_CODES=[[0,'☀️','ensoleillé'],[1,'🌤️','plutôt dégagé'],[2,'⛅','partiellement nuageux'],[3,'☁️','couvert'],[48,'🌫️','brouillard'],[57,'🌦️','bruine'],[67,'🌧️','pluie'],[77,'🌨️','neige'],[82,'🌧️','averses'],[86,'🌨️','averses de neige'],[99,'⛈️','orage']];
+function meteoCharger(){ const M=window._meteo; if(M&&(M.encours||Date.now()-M.t<30*60e3)) return; window._meteo={...(M||{}),encours:true,t:Date.now()};
+    fetch('https://api.open-meteo.com/v1/forecast?latitude=48.8566&longitude=2.3522&current=temperature_2m,weather_code&daily=temperature_2m_min,temperature_2m_max&timezone=Europe%2FParis&forecast_days=1')
+        .then(r=>r.ok?r.json():Promise.reject(r.status)).then(j=>{ window._meteo={t:Date.now(),temp:Math.round(j.current.temperature_2m),code:j.current.weather_code,min:Math.round(j.daily.temperature_2m_min[0]),max:Math.round(j.daily.temperature_2m_max[0])};
+            const el=document.getElementById('svMeteo'); if(el) el.outerHTML=meteoFeteHtml(); })
+        .catch(()=>{ window._meteo={t:Date.now(),err:true}; }); }
+function meteoFeteHtml(){ meteoCharger(); const M=window._meteo||{};
+    let met=''; if(M.temp!=null){ const c=METEO_CODES.find(x=>M.code<=x[0])||METEO_CODES[METEO_CODES.length-1]; met=`${c[1]} ${M.temp}° à Paris, ${c[2]} <span style="opacity:.75">(${M.min}° / ${M.max}°)</span> · `; }
+    return `<div id="svMeteo" style="font-size:11.5px;font-weight:300;color:#94a3b8;margin-top:4px;letter-spacing:.01em;">${met}${prochaineFete()}</div>`; }
 /* ══ DEMANDES RÉCURRENTES : créées automatiquement chaque jour ouvré, refusables une par une ══ */
 const REC_HORIZON=7; // jours à l'avance
 function ferieFR(d){ const y=d.getFullYear(), k=`${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
@@ -6655,7 +6680,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
 // ── Nouvelle version en ligne : bandeau cliquable « Actualiser » (comme Gestion Collaborateurs) ──
 // VERSION_PAGE doit rester identique au CACHE de sw.js : les deux sont changés à chaque mise en ligne.
 (function(){
-    const VERSION_PAGE='commandes-v150'; let affiche=false, dernier=0;
+    const VERSION_PAGE='commandes-v151'; let affiche=false, dernier=0;
     function montrer(){ if(affiche) return; affiche=true;
         const b=document.createElement('button'); b.type='button'; b.id='maj-dispo';
         b.innerHTML='<span style="font-size:16px">🔄</span><span>Nouvelle version de l’appli</span><b style="background:#fff;color:var(--accent,#2c5f85);border-radius:999px;padding:4px 12px">Actualiser</b>';
