@@ -2414,7 +2414,7 @@ function renderAdminView(m){
 
     // Rangement : le Suivi est la page d'accueil (tableau de bord et page Notifications retirés)
     if(state.adminTab==='parking') state.adminTab='suivi'; // module Parking retiré
-    if(state.adminTab==='dashboard'||state.adminTab==='notifs'){ if(state.adminTab==='notifs') setTimeout(()=>document.getElementById('svAlertes')?.scrollIntoView({behavior:'smooth',block:'start'}),60); state.adminTab='suivi'; }
+    if(state.adminTab==='dashboard') state.adminTab='suivi';
     let main='';
     if(state.detail&&!state.saisieDirecte)   main=renderDetail(state.detail,m); // fiche dans l'application, pleine largeur
     else if(state.saisieDirecte)             main=renderSaisieDirecte(m);
@@ -2443,6 +2443,7 @@ function renderAdminView(m){
                 </div>
             </div>
             <div style="display:flex;gap:6px;flex-shrink:0;">
+                <button data-admin-tab="notifs" aria-label="Notifications" class="mh-btn ${state.adminTab==='notifs'?'on':''}" style="position:relative;">${icon('bell',20)}${ntCount()?`<span class="nt-badge m">${ntCount()}</span>`:''}</button>
                 <button data-admin-tab="settings" aria-label="Réglages" class="mh-btn ${state.adminTab==='settings'?'on':''}">${icon('sliders',17)}</button>
             </div>
         </div>
@@ -2481,6 +2482,7 @@ function renderAdminView(m){
             <button data-back-home class="btn-sm" title="Ouvrir la page de demande des assistantes">${icon('home',15)} Page de demande</button>
             <div class="crumb">${state.adminTab==='me'||state.adminTab==='me-memo'?'Personnel 🔒':String(state.adminTab).startsWith('me')?'Bâtiment 🔒':['suivi','calendrier','activite','stock'].includes(state.adminTab)?'Commandes':state.adminTab==='parking'?'Site':['stats','analyse'].includes(state.adminTab)?'Analyses':'Administration'} / <b>${state.saisieDirecte?'Saisie directe':TITRES[state.adminTab]||''}</b></div>
             <div style="margin-left:auto;display:flex;gap:8px;align-items:center;">
+                <button data-admin-tab="notifs" class="nt-bell ${state.adminTab==='notifs'?'on':''} ${ntCount()?'has':''}" title="Notifications" aria-label="Notifications">${icon('bell',18)}${ntCount()?`<span class="nt-badge">${ntCount()}</span>`:''}</button>
             </div>
         </header>
 
@@ -6735,7 +6737,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
 // ── Nouvelle version en ligne : bandeau cliquable « Actualiser » (comme Gestion Collaborateurs) ──
 // VERSION_PAGE doit rester identique au CACHE de sw.js : les deux sont changés à chaque mise en ligne.
 (function(){
-    const VERSION_PAGE='commandes-v157'; let affiche=false, dernier=0;
+    const VERSION_PAGE='commandes-v158'; let affiche=false, dernier=0;
     function montrer(){ if(affiche) return; affiche=true;
         const b=document.createElement('button'); b.type='button'; b.id='maj-dispo';
         b.innerHTML='<span style="font-size:16px">🔄</span><span>Nouvelle version de l’appli</span><b style="background:#fff;color:var(--accent,#2c5f85);border-radius:999px;padding:4px 12px">Actualiser</b>';
